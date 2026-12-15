@@ -4,12 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { AdminAuthService } from './server/adminAuth.ts';
-import { As400Database, As400ServerError } from './server/database.ts';
+import { ErpDatabase, ErpServerError } from './server/database.ts';
 import { CSV_MAX_FILE_BYTES } from './src/utils/csvEngine.ts';
 
 const PORT = 3000;
 const CSV_UPLOAD_DIR = path.resolve(process.cwd(), 'data', 'csv-uploads');
 const UPLOAD_TTL_MS = 60 * 60 * 1000; // 1 ora
+const MAX_PENDING_UPLOADS = 16;
 
 interface PendingCsvUpload {
   id: string;
@@ -25,31 +26,73 @@ function isUuidV4(id: string): boolean {
 
 function resolveConfinedUploadPath(uploadId: string): string {
   if (!isUuidV4(uploadId)) {
-    throw new As400ServerError('CPF8011', 'Identificativo sessione upload non valido.', 400);
+    throw new ErpServerError('CPF8011', 'Identificativo sessione upload non valido.', 400);
   }
   const resolved = path.resolve(CSV_UPLOAD_DIR, `${uploadId}.csv`);
   if (!resolved.startsWith(CSV_UPLOAD_DIR + path.sep)) {
-    throw new As400ServerError('CPF8012', 'Percorso upload non consentito.', 400);
+    throw new ErpServerError('CPF8012', 'Percorso upload non consentito.', 400);
   }
   return resolved;
 }
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
 
-  // Prevent Vite dev middleware or static servers from exposing sensitive server config/data files
+  // Baseline security headers for every HTTP response
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    next();
+  });
+
+  // Prevent Vite dev middleware or static servers from exposing sensitive config, source, or data files
   app.use((req, res, next) => {
-    const normalizedPath = req.path.replace(/\/+/g, '/').toLowerCase();
-    if (
-      normalizedPath === '/config' ||
-      normalizedPath.startsWith('/config/') ||
-      normalizedPath === '/data' ||
-      normalizedPath.startsWith('/data/') ||
-      normalizedPath === '/server' ||
-      normalizedPath.startsWith('/server/') ||
-      normalizedPath.startsWith('/.env')
-    ) {
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      res.status(400).json({
+        ok: false,
+        code: 'CPF9110',
+        error: 'CPF9110: Percorso richiesta malformato.',
+      });
+      return;
+    }
+
+    const sanitizedSlash = decodedPath.replace(/\\/g, '/');
+    const normalizedPath = path.posix.normalize(sanitizedSlash).toLowerCase();
+    const blockedPrefixes = [
+      '/config',
+      '/data',
+      '/server',
+      '/client',
+      '/rust-server',
+      '/.env',
+      '/.git',
+      '/makefile',
+      '/configure',
+      '/server.ts',
+      '/config.mk',
+      '/package.json',
+      '/package-lock.json',
+      '/bun.lock',
+      '/tsconfig.json',
+      '/vite.config.ts',
+      '/metadata.json',
+      '/readme.md',
+      '/changelog.md',
+    ];
+    const isBlocked =
+      sanitizedSlash.includes('..') ||
+      blockedPrefixes.some(
+        (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
+      );
+
+    if (isBlocked) {
       res.status(403).json({
         ok: false,
         code: 'CPF9109',
@@ -64,7 +107,7 @@ async function startServer() {
     fs.mkdirSync(CSV_UPLOAD_DIR, { recursive: true });
   }
 
-  const db = new As400Database();
+  const db = new ErpDatabase();
   const adminAuth = new AdminAuthService();
   const pendingUploads = new Map<string, PendingCsvUpload>();
 
@@ -81,16 +124,16 @@ async function startServer() {
   const sessionMeta = () => {
     const cust = db.getState().customization;
     return {
-      systemName: cust?.systemName || 'IBM i5/AS400',
-      subsystem: 'QINTER',
-      workstation: cust?.workstationId || 'QPADEV0001',
+      systemName: cust?.systemName || 'ACG ERP SERVER',
+      subsystem: 'CONTAB',
+      workstation: cust?.workstationId || 'PDL-0001',
       user: cust?.operatorUser || 'CONTAB01',
       serverTime: new Date().toISOString(),
     };
   };
 
   const handleRouteError = (err: unknown, res: express.Response) => {
-    if (err instanceof As400ServerError) {
+    if (err instanceof ErpServerError) {
       res.status(err.status).json({ ok: false, code: err.code, error: `${err.code}: ${err.message}` });
       return;
     }
@@ -346,12 +389,19 @@ async function startServer() {
   app.post('/api/import/csv/init', async (req, res) => {
     try {
       cleanupStaleUploads();
+      if (pendingUploads.size >= MAX_PENDING_UPLOADS) {
+        throw new ErpServerError(
+          'CPF8014',
+          'Troppi caricamenti CSV simultanei in corso. Riprovare tra qualche istante.',
+          429
+        );
+      }
       const expectedBytes = Number(req.body?.expectedBytes ?? 0);
       if (!Number.isFinite(expectedBytes) || expectedBytes <= 0) {
-        throw new As400ServerError('CPF8002', 'Dimensione file CSV non valida o file vuoto.');
+        throw new ErpServerError('CPF8002', 'Dimensione file CSV non valida o file vuoto.');
       }
       if (expectedBytes > CSV_MAX_FILE_BYTES) {
-        throw new As400ServerError(
+        throw new ErpServerError(
           'CPF8010',
           'File CSV superiore al limite massimo di 300 MB (314.572.800 byte).',
           413
@@ -385,7 +435,7 @@ async function startServer() {
         const uploadId = req.params.uploadId;
         const entry = pendingUploads.get(uploadId);
         if (!entry) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF8013',
             'Sessione di upload CSV non trovata o scaduta.',
             404
@@ -393,12 +443,13 @@ async function startServer() {
         }
         resolveConfinedUploadPath(uploadId);
         const chunkBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-        if (entry.totalBytes + chunkBuf.length > CSV_MAX_FILE_BYTES) {
+        const allowedMax = Math.min(CSV_MAX_FILE_BYTES, entry.expectedBytes + 1024);
+        if (entry.totalBytes + chunkBuf.length > allowedMax) {
           pendingUploads.delete(uploadId);
           await fs.promises.unlink(entry.filePath).catch(() => {});
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF8010',
-            'Superato il limite massimo di 300 MB durante il trasferimento del file.',
+            'Superato il limite dichiarato o massimo di 300 MB durante il trasferimento del file.',
             413
           );
         }
@@ -484,7 +535,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[AS400-SERVER] Server listening on http://0.0.0.0:${PORT}`);
+    console.log(`[ACG-ERP-SERVER] Server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

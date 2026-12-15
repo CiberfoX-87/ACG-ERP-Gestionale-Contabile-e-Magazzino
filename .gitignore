@@ -7,3 +7,12 @@ coverage/
 .env*
 !.env.example
 config/admin.config.json
+config.mk
+client/config.mk
+client/target/
+client/build/
+client/windows/bin/
+client/apple/build/
+rust-server/target/
+data/*.json
+data/csv-uploads/

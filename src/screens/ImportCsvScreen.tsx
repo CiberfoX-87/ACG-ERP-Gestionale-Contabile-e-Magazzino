@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import type { CsvMappingPreset } from '../types/accounting';
-import type { CsvUploadProgress } from '../hooks/useAs400Client';
+import type { CsvUploadProgress } from '../hooks/useErpClient';
 import {
   CSV_MAX_FILE_BYTES,
   CSV_MAX_ROWS,
@@ -325,7 +325,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                 id="csv-target"
                 value={target}
                 onChange={(e) => handleTargetChange(e.target.value as CsvImportTarget)}
-                className="as400-select w-full"
+                className="erp-select w-full"
               >
                 <option value="MAGAZZINO">MAGAZZINO — Articoli &amp; Barcode EAN-13 (MAG200R)</option>
                 <option value="PARTNERS">FORNITORI / CLIENTI — P.IVA, SDI &amp; IBAN (FOR300R)</option>
@@ -343,7 +343,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                   id="csv-dup"
                   value={duplicateMode}
                   onChange={(e) => setDuplicateMode(e.target.value as CsvDuplicateMode)}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   <option value="UPDATE">AGGIORNA ESISTENTI</option>
                   <option value="SKIP">SALTA DUPLICATI</option>
@@ -357,7 +357,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                   id="csv-delim"
                   value={delimiter}
                   onChange={(e) => setDelimiter(e.target.value as ';' | ',' | 'AUTO')}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   <option value="AUTO">AUTO ({parsed.delimiter === ';' ? '; punto-virgola' : ', virgola'})</option>
                   <option value=";">Punto e virgola (; Excel IT)</option>
@@ -434,7 +434,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
             </span>
           </div>
           {selectedFile ? (
-            <pre className="as400-field w-full font-mono text-[11px] leading-relaxed flex-1 min-h-[190px] max-h-[240px] overflow-auto whitespace-pre">
+            <pre className="erp-field w-full font-mono text-[11px] leading-relaxed flex-1 min-h-[190px] max-h-[240px] overflow-auto whitespace-pre">
               {fileSampleText.slice(0, 8000)}
             </pre>
           ) : (
@@ -447,7 +447,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                 setLastSummary(null);
               }}
               spellCheck={false}
-              className="as400-field w-full font-mono text-xs leading-relaxed flex-1 min-h-[190px]"
+              className="erp-field w-full font-mono text-xs leading-relaxed flex-1 min-h-[190px]"
             />
           )}
         </div>
@@ -466,7 +466,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
               onChange={(e) => setPresetName(e.target.value)}
               placeholder="Nome preset mappatura..."
               aria-label="Nome preset mappatura colonne"
-              className="as400-field text-xs w-44"
+              className="erp-field text-xs w-44"
             />
             <button
               type="button"
@@ -538,7 +538,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                         onChange={(e) =>
                           setColumnMapping((prev) => ({ ...prev, [field.key]: e.target.value }))
                         }
-                        className="as400-select w-full text-xs"
+                        className="erp-select w-full text-xs"
                       >
                         <option value="__AUTO__">-- Automatico (alias standard) --</option>
                         <option value="__IGNORE__">-- Ignora colonna CSV --</option>
@@ -561,7 +561,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
                           }))
                         }
                         placeholder={field.defaultHint ? `Default es: ${field.defaultHint}` : 'Opzionale'}
-                        className="as400-field w-full text-xs"
+                        className="erp-field w-full text-xs"
                       />
                     </td>
                   </tr>

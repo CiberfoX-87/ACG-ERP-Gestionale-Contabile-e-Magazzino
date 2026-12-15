@@ -10,7 +10,7 @@ import type {
   TerminalTheme,
   VatRate,
 } from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useAs400Client';
+import type { AdminStatusInfo } from '../hooks/useErpClient';
 import { INITIAL_ACCOUNTING_STATE } from '../data/seedData';
 import { generateCourtesyInvoicePdf } from '../utils/pdfEngine';
 import { validatePartitaIva, validateCodiceFiscale } from '../utils/italianCompliance';
@@ -301,7 +301,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                   }
                 }}
                 placeholder="Min. 6 caratteri"
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
             <div className="sm:col-span-4 flex flex-col gap-1">
@@ -320,7 +320,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                   }
                 }}
                 placeholder="Ripeti password"
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
             <div className="sm:col-span-4">
@@ -345,7 +345,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
             )}
             <div className="sm:col-span-8 flex flex-col gap-1">
               <label htmlFor="admin-login-pw" className="text-[#22d3ee]">
-                Inserisci Password Amministratore per rinominare il sistema (es. invece di IBM i5/AS400):
+                Inserisci Password Amministratore per rinominare il sistema (es. invece di ACG ERP SERVER):
               </label>
               <input
                 id="admin-login-pw"
@@ -359,7 +359,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                   }
                 }}
                 placeholder="Password amministratore..."
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
             <div className="sm:col-span-4">
@@ -394,7 +394,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                     }
                   }}
                   placeholder="Es. GESTIONALE ROSSI ERP"
-                  className="as400-field w-full font-semibold"
+                  className="erp-field w-full font-semibold"
                 />
               </div>
               <div className="sm:col-span-3">
@@ -437,7 +437,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                     type="password"
                     value={currentPwInput}
                     onChange={(e) => setCurrentPwInput(e.target.value)}
-                    className="as400-field w-full"
+                    className="erp-field w-full"
                   />
                 </div>
                 <div className="sm:col-span-4 flex flex-col gap-1">
@@ -449,7 +449,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                     type="password"
                     value={newPwInput}
                     onChange={(e) => setNewPwInput(e.target.value)}
-                    className="as400-field w-full"
+                    className="erp-field w-full"
                   />
                 </div>
                 <div className="sm:col-span-4">
@@ -499,7 +499,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 setCompanyDraft({ ...companyDraft, ragioneSociale: e.target.value })
               }
               placeholder="Es. Officine Meccaniche Rossi S.r.l."
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -519,7 +519,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 setCompanyDraft({ ...companyDraft, partitaIva: e.target.value })
               }
               placeholder="04582910156"
-              className="as400-field w-full font-semibold"
+              className="erp-field w-full font-semibold"
             />
           </div>
 
@@ -538,7 +538,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
               onChange={(e) =>
                 setCompanyDraft({ ...companyDraft, codiceFiscale: e.target.value })
               }
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
 
@@ -552,7 +552,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
               value={companyDraft.rea}
               onChange={(e) => setCompanyDraft({ ...companyDraft, rea: e.target.value })}
               placeholder="MI-2048192"
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
 
@@ -569,7 +569,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                   liquidazioneIva: e.target.value as CompanyProfile['liquidazioneIva'],
                 })
               }
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="MENSILE">MENSILE (Mod. F24 entro il 16)</option>
               <option value="TRIMESTRALE">TRIMESTRALE (Art. 7 DPR 542/99)</option>
@@ -585,7 +585,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
               type="text"
               value={companyDraft.indirizzo}
               onChange={(e) => setCompanyDraft({ ...companyDraft, indirizzo: e.target.value })}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -600,7 +600,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
               onChange={(e) =>
                 setCompanyDraft({ ...companyDraft, regimeContabile: e.target.value })
               }
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -615,7 +615,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
               onChange={(e) =>
                 setCompanyDraft({ ...companyDraft, codiceAteco: e.target.value })
               }
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -664,7 +664,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                       value={bank.bankName}
                       onChange={(e) => handleUpdateBank(bank.id, { bankName: e.target.value })}
                       placeholder="Es. Banco BPM S.p.A."
-                      className="as400-field w-full"
+                      className="erp-field w-full"
                     />
                   </div>
 
@@ -684,7 +684,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                       value={bank.iban}
                       onChange={(e) => handleUpdateBank(bank.id, { iban: e.target.value })}
                       placeholder="IT60X0306920700100000019283"
-                      className="as400-field w-full uppercase font-mono"
+                      className="erp-field w-full uppercase font-mono"
                     />
                   </div>
 
@@ -698,7 +698,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                       value={bank.bicSwift ?? ''}
                       onChange={(e) => handleUpdateBank(bank.id, { bicSwift: e.target.value })}
                       placeholder="BCITITMM"
-                      className="as400-field w-full uppercase font-mono"
+                      className="erp-field w-full uppercase font-mono"
                     />
                   </div>
 
@@ -734,7 +734,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
         {/* Section 1: Terminal & PDL Settings */}
         <section className="lg:col-span-5 border border-[#166534] bg-[#050d07] p-4 space-y-3">
           <div className="text-[#fde047] font-semibold border-b border-[#14532d] pb-1.5">
-            1. TERMINALE 5250 &amp; IDENTITÀ PDL
+            1. TERMINALE OPERATIVO &amp; IDENTITÀ PDL
           </div>
 
           <div className="space-y-2.5">
@@ -748,11 +748,11 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 onChange={(e) =>
                   setDraft({ ...draft, terminalTheme: e.target.value as TerminalTheme })
                 }
-                className="as400-select w-56"
+                className="erp-select w-56"
               >
-                <option value="VERDE_P39">VERDE P39 (IBM 5250 Classico)</option>
+                <option value="VERDE_P39">VERDE P39 (Terminale Classico Verde)</option>
                 <option value="AMBRA_P3">AMBRA P3 (CRT Ambra Caldo)</option>
-                <option value="CIANO_ICE">CIANO ICE (Terminale 3270 Blu)</option>
+                <option value="CIANO_ICE">CIANO ICE (Terminale Blu Chiaro)</option>
                 <option value="ALTO_CONTRASTO">ALTO CONTRASTO (Accessibile)</option>
               </select>
             </div>
@@ -767,7 +767,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 onChange={(e) =>
                   setDraft({ ...draft, terminalDensity: e.target.value as TerminalDensity })
                 }
-                className="as400-select w-56"
+                className="erp-select w-56"
               >
                 <option value="COMPACT">COMPATTA (Alta densità righe)</option>
                 <option value="STANDARD">STANDARD (24x80 bilanciata)</option>
@@ -784,7 +784,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.workstationId}
                 onChange={(e) => setDraft({ ...draft, workstationId: e.target.value })}
-                className="as400-field w-56 uppercase"
+                className="erp-field w-56 uppercase"
               />
             </div>
 
@@ -797,7 +797,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.operatorUser}
                 onChange={(e) => setDraft({ ...draft, operatorUser: e.target.value })}
-                className="as400-field w-56 uppercase"
+                className="erp-field w-56 uppercase"
               />
             </div>
           </div>
@@ -816,7 +816,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.invoicePrefix}
                 onChange={(e) => setDraft({ ...draft, invoicePrefix: e.target.value })}
-                className="as400-field w-44"
+                className="erp-field w-44"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -828,7 +828,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.ddtPrefix}
                 onChange={(e) => setDraft({ ...draft, ddtPrefix: e.target.value })}
-                className="as400-field w-44"
+                className="erp-field w-44"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -840,7 +840,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.reverseChargePrefix}
                 onChange={(e) => setDraft({ ...draft, reverseChargePrefix: e.target.value })}
-                className="as400-field w-44"
+                className="erp-field w-44"
               />
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -853,7 +853,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 onChange={(e) =>
                   setDraft({ ...draft, defaultVatRate: Number(e.target.value) as VatRate })
                 }
-                className="as400-select w-44"
+                className="erp-select w-44"
               >
                 <option value={22}>22% Ordinaria</option>
                 <option value={10}>10% Ridotta</option>
@@ -871,7 +871,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 onChange={(e) =>
                   setDraft({ ...draft, defaultPaymentMethod: e.target.value as PaymentMethod })
                 }
-                className="as400-select w-44"
+                className="erp-select w-44"
               >
                 <option value="BONIFICO_SEPA">BONIFICO SEPA</option>
                 <option value="RIBA">RI.BA.</option>
@@ -909,7 +909,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 onChange={(e) =>
                   setDraft({ ...draft, pdfLayout: e.target.value as PdfLayoutPreset })
                 }
-                className="as400-select w-full"
+                className="erp-select w-full"
               >
                 <option value="CLASSICO_FORMALE">CLASSICO FORMALE (Riquadri)</option>
                 <option value="MODERNO_INDUSTRIALE">MODERNO INDUSTRIALE (Banner)</option>
@@ -930,7 +930,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                     pdfFontFamily: e.target.value as CustomizationProfile['pdfFontFamily'],
                   })
                 }
-                className="as400-select w-32"
+                className="erp-select w-32"
               >
                 <option value="helvetica">Helvetica</option>
                 <option value="times">Times Serif</option>
@@ -945,7 +945,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                     pdfPageFormat: e.target.value as CustomizationProfile['pdfPageFormat'],
                   })
                 }
-                className="as400-select w-24"
+                className="erp-select w-24"
               >
                 <option value="a4">A4</option>
                 <option value="letter">Letter</option>
@@ -962,7 +962,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 maxLength={5}
                 value={draft.companyMonogram}
                 onChange={(e) => setDraft({ ...draft, companyMonogram: e.target.value })}
-                className="as400-field w-full uppercase"
+                className="erp-field w-full uppercase"
               />
             </div>
 
@@ -975,7 +975,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.administrativeOfficer}
                 onChange={(e) => setDraft({ ...draft, administrativeOfficer: e.target.value })}
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
 
@@ -988,7 +988,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.companyTagline}
                 onChange={(e) => setDraft({ ...draft, companyTagline: e.target.value })}
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
           </div>
@@ -1086,7 +1086,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.invoiceFooterNote}
                 onChange={(e) => setDraft({ ...draft, invoiceFooterNote: e.target.value })}
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
             <div>
@@ -1098,7 +1098,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
                 type="text"
                 value={draft.ddtFooterNote}
                 onChange={(e) => setDraft({ ...draft, ddtFooterNote: e.target.value })}
-                className="as400-field w-full"
+                className="erp-field w-full"
               />
             </div>
           </div>

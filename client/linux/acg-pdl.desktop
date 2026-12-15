@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ACG ERP - Terminale PDL
+GenericName=Terminale Contabilita e Magazzino
+Comment=Client nativo PDL per ACG ERP Server
+Exec=acg-pdl
+Terminal=true
+Categories=Office;Finance;
+Keywords=ACG;ERP;PDL;Contabilita;Fatturazione;Magazzino;
+StartupNotify=false

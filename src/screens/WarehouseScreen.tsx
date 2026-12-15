@@ -258,7 +258,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
                 const found = itemMap.get(e.target.value);
                 if (found) setMovCost(found.lastPurchaseCost.toFixed(2));
               }}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {state.warehouseItems.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -276,7 +276,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               id="mag-type"
               value={movType}
               onChange={(e) => setMovType(e.target.value as MovementType)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="CARICO">CARICO (ACQUISTO / RESO)</option>
               <option value="SCARICO">SCARICO (VENDITA / CONSUMO)</option>
@@ -293,7 +293,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               type="date"
               value={movDate}
               onChange={(e) => setMovDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -307,7 +307,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               step="1"
               value={movQty}
               onChange={(e) => setMovQty(e.target.value)}
-              className="as400-field w-full text-right"
+              className="erp-field w-full text-right"
             />
           </div>
 
@@ -327,7 +327,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
                   : selectedMovItem?.averageCost.toFixed(2) ?? '0.00'
               }
               onChange={(e) => setMovCost(e.target.value)}
-              className="as400-field w-full text-right disabled:opacity-50"
+              className="erp-field w-full text-right disabled:opacity-50"
             />
           </div>
 
@@ -341,7 +341,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={movDocRef}
               onChange={(e) => setMovDocRef(e.target.value)}
               placeholder="DDT-2026-089"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -353,7 +353,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               id="mag-partner"
               value={movPartnerId}
               onChange={(e) => setMovPartnerId(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="">MOVIMENTO INTERNO</option>
               {state.partners.map((p) => (
@@ -374,7 +374,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={movNote}
               onChange={(e) => setMovNote(e.target.value)}
               placeholder="Reintegro scorta minima"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -439,7 +439,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={sku}
               onChange={(e) => setSku(e.target.value)}
               placeholder="ALL-6082"
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -452,7 +452,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               placeholder="8004582000092"
-              className="as400-field flex-1 uppercase"
+              className="erp-field flex-1 uppercase"
             />
             <button
               type="button"
@@ -472,7 +472,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={itemName}
               onChange={(e) => setItemName(e.target.value)}
               placeholder="Piastra Alluminio 6082"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -484,7 +484,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -497,7 +497,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="Corsia B · Scaffale 05"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -508,7 +508,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               id="ni-unit"
               value={unit}
               onChange={(e) => setUnit(e.target.value as WarehouseItem['unit'])}
-              className="as400-select w-24"
+              className="erp-select w-24"
             >
               <option value="PZ">PZ</option>
               <option value="KG">KG</option>
@@ -520,7 +520,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               aria-label="Aliquota IVA articolo"
               value={vatRate}
               onChange={(e) => setVatRate(Number(e.target.value) as VatRate)}
-              className="as400-select flex-1"
+              className="erp-select flex-1"
             >
               <option value={22}>IVA 22%</option>
               <option value={10}>IVA 10%</option>
@@ -538,7 +538,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               min="0"
               value={initQty}
               onChange={(e) => setInitQty(e.target.value)}
-              className="as400-field w-24 text-right"
+              className="erp-field w-24 text-right"
             />
             <input
               aria-label="Scorta minima"
@@ -546,7 +546,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               min="0"
               value={minStock}
               onChange={(e) => setMinStock(e.target.value)}
-              className="as400-field w-24 text-right"
+              className="erp-field w-24 text-right"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -560,7 +560,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               min="0"
               value={avgCost}
               onChange={(e) => setAvgCost(e.target.value)}
-              className="as400-field w-full text-right"
+              className="erp-field w-full text-right"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -574,7 +574,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               min="0"
               value={sellingPrice}
               onChange={(e) => setSellingPrice(e.target.value)}
-              className="as400-field w-full text-right"
+              className="erp-field w-full text-right"
             />
           </div>
         </div>
@@ -650,13 +650,13 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cerca SKU / descr..."
                 aria-label="Cerca articoli in magazzino"
-                className="as400-field text-xs w-44 ml-2"
+                className="erp-field text-xs w-44 ml-2"
               />
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Filtra per categoria"
-                className="as400-select text-xs"
+                className="erp-select text-xs"
               >
                 <option value="TUTTE">TUTTE CATEGORIE</option>
                 {categories.map((c) => (
@@ -716,7 +716,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               aria-label="Modalità lettore barcode magazzino"
               value={scanMode}
               onChange={(e) => setScanMode(e.target.value as 'CONSULTA' | 'SCARICO' | 'CARICO')}
-              className="as400-select text-xs"
+              className="erp-select text-xs"
             >
               <option value="CONSULTA">CONSULTA ARTICOLO</option>
               <option value="SCARICO">SCARICO RAPIDO (-1)</option>
@@ -728,7 +728,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               value={scanInput}
               onChange={(e) => setScanInput(e.target.value)}
               placeholder="Spara codice a barre (es. 8004582000016) + INVIO"
-              className="as400-field text-xs flex-1 min-w-[210px]"
+              className="erp-field text-xs flex-1 min-w-[210px]"
             />
             <button
               type="submit"

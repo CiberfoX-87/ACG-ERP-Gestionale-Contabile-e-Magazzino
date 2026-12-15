@@ -5,13 +5,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AdminAuthService } from './adminAuth.ts';
-import { As400Database, As400ServerError } from './database.ts';
+import { ErpDatabase, ErpServerError } from './database.ts';
 import { generateFatturaPaXml } from '../src/utils/sdiAndReverseCharge.ts';
 
-test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and atomic schedule settlement', () => {
-  const tmpFile = path.join(os.tmpdir(), `as400-test-${Date.now()}.json`);
+test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and atomic schedule settlement', () => {
+  const tmpFile = path.join(os.tmpdir(), `erp-test-${Date.now()}.json`);
   try {
-    const db = new As400Database(tmpFile);
+    const db = new ErpDatabase(tmpFile);
     const initialCount = db.getState().journalEntries.length;
 
     // 1. Rejects unbalanced Partita Doppia
@@ -27,7 +27,7 @@ test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and a
             { id: '2', accountCode: '4010', debit: 0, credit: 50 },
           ],
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF4102'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF4102'
     );
 
     // 2. Rejects invalid Italian P.IVA
@@ -50,7 +50,7 @@ test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and a
           paymentTerms: 'BB_30GG',
           regimeFiscale: 'ORDINARIO',
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF3201'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF3201'
     );
 
     // 3. Rejects negative stock movement
@@ -64,7 +64,7 @@ test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and a
           unitCost: 26.5,
           documentRef: 'DDT-ERR',
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF5104'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF5104'
     );
 
     // 4. Atomic schedule settlement creates Prima Nota entry and persists to disk
@@ -73,7 +73,7 @@ test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and a
     assert.equal(db.getState().journalEntries.length, initialCount + 1);
 
     // 5. Reload from disk confirms persistence
-    const dbReloaded = new As400Database(tmpFile);
+    const dbReloaded = new ErpDatabase(tmpFile);
     assert.equal(dbReloaded.getState().journalEntries.length, initialCount + 1);
     const settled = dbReloaded.getState().scheduleItems.find((s) => s.id === 'sc-1');
     assert.equal(settled?.paidDate, '2026-11-19');
@@ -82,10 +82,10 @@ test('As400Database enforces server-side Partita Doppia, P.IVA, CMP stock, and a
   }
 });
 
-test('As400Database handles SDI transmission, Reverse Charge double-VAT posting, DDT stock/invoice conversion, and customization', () => {
-  const tmpFile = path.join(os.tmpdir(), `as400-sdi-test-${Date.now()}.json`);
+test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, DDT stock/invoice conversion, and customization', () => {
+  const tmpFile = path.join(os.tmpdir(), `erp-sdi-test-${Date.now()}.json`);
   try {
-    const db = new As400Database(tmpFile);
+    const db = new ErpDatabase(tmpFile);
     const beforeJournals = db.getState().journalEntries.length;
     const beforeSchedules = db.getState().scheduleItems.length;
 
@@ -191,7 +191,7 @@ test('As400Database handles SDI transmission, Reverse Charge double-VAT posting,
             },
           ],
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF5104'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF5104'
     );
     assert.equal(
       db.getState().warehouseItems.find((w) => w.id === 'wh-1')!.quantity,
@@ -236,7 +236,7 @@ test('As400Database handles SDI transmission, Reverse Charge double-VAT posting,
       pdfLayout: 'MODERNO_INDUSTRIALE',
       workstationId: 'PDL_TESORERIA_09',
     });
-    const reloaded = new As400Database(tmpFile);
+    const reloaded = new ErpDatabase(tmpFile);
     assert.equal(reloaded.getState().customization.terminalTheme, 'AMBRA_P3');
     assert.equal(reloaded.getState().customization.pdfLayout, 'MODERNO_INDUSTRIALE');
     assert.equal(reloaded.getState().customization.workstationId, 'PDL_TESORERIA_09');
@@ -245,10 +245,10 @@ test('As400Database handles SDI transmission, Reverse Charge double-VAT posting,
   }
 });
 
-test('As400Database handles Company P.IVA/Ragione Sociale customization, barcode enforcement, and CSV batch imports', () => {
-  const tmpFile = path.join(os.tmpdir(), `as400-csv-comp-test-${Date.now()}.json`);
+test('ErpDatabase handles Company P.IVA/Ragione Sociale customization, barcode enforcement, and CSV batch imports', () => {
+  const tmpFile = path.join(os.tmpdir(), `erp-csv-comp-test-${Date.now()}.json`);
   try {
-    const db = new As400Database(tmpFile);
+    const db = new ErpDatabase(tmpFile);
 
     // 1. Company profile rejects invalid P.IVA checksum
     assert.throws(
@@ -257,7 +257,7 @@ test('As400Database handles Company P.IVA/Ragione Sociale customization, barcode
           ragioneSociale: 'Nuova Industria S.p.A.',
           partitaIva: '08291430960', // invalid Luhn digit
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF7712'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF7712'
     );
 
     // 2. Valid company update persists across reload
@@ -268,7 +268,7 @@ test('As400Database handles Company P.IVA/Ragione Sociale customization, barcode
       iban: 'IT60X0542811101000000123456',
     });
     assert.match(compRes.message, /CPC7710/);
-    const reloadedComp = new As400Database(tmpFile);
+    const reloadedComp = new ErpDatabase(tmpFile);
     assert.equal(reloadedComp.getState().company.ragioneSociale, 'Nuova Industria Lombarda S.p.A.');
     assert.equal(reloadedComp.getState().company.partitaIva, '08291430968');
 
@@ -288,7 +288,7 @@ test('As400Database handles Company P.IVA/Ragione Sociale customization, barcode
           lastPurchaseCost: 10,
           sellingPrice: 20,
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF5011'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF5011'
     );
 
     // 4. CSV Import for MAGAZZINO inserts new items and updates existing SKU on UPDATE mode
@@ -333,10 +333,10 @@ test('As400Database handles Company P.IVA/Ragione Sociale customization, barcode
 });
 
 test('AdminAuthService, protected systemName, multi-bank accounts, and streaming mapped CSV file import work end-to-end', async () => {
-  const tmpDb = path.join(os.tmpdir(), `as400-db-adv-${Date.now()}.json`);
-  const tmpAdmin = path.join(os.tmpdir(), `as400-admin-${Date.now()}.json`);
-  const tmpConfig = path.join(os.tmpdir(), `as400-admin-cfg-${Date.now()}.json`);
-  const tmpCsv = path.join(os.tmpdir(), `as400-stream-${Date.now()}.csv`);
+  const tmpDb = path.join(os.tmpdir(), `erp-db-adv-${Date.now()}.json`);
+  const tmpAdmin = path.join(os.tmpdir(), `erp-admin-${Date.now()}.json`);
+  const tmpConfig = path.join(os.tmpdir(), `erp-admin-cfg-${Date.now()}.json`);
+  const tmpCsv = path.join(os.tmpdir(), `erp-stream-${Date.now()}.csv`);
 
   try {
     // 1. Admin Auth first-run claim, login, tamper rejection & ENV mode
@@ -345,7 +345,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
 
     assert.throws(
       () => auth.claimInitialPassword('123'), // too short (< 6 chars)
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF9104'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9104'
     );
 
     const claimed = auth.claimInitialPassword('SuperAdmin2026!');
@@ -356,13 +356,13 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     // Second claim must fail
     assert.throws(
       () => auth.claimInitialPassword('OtherPass99'),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF9101'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9101'
     );
 
     // Wrong login rejected, correct login accepted
     assert.throws(
       () => auth.login('WrongPassword'),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF9102'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9102'
     );
     const logged = auth.login('SuperAdmin2026!');
     assert.equal(auth.verifyBearerToken(`Bearer ${logged.token}`), true);
@@ -382,7 +382,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     );
     assert.throws(
       () => authReloaded.changePassword('FileConfigPass!2026', 'NewPass99'),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF9107'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9107'
     );
 
     // Dedicated configuration file also supports scrypt adminPasswordHash + salt
@@ -405,13 +405,13 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     assert.equal(envAuth.verifyBearerToken(`Bearer ${envAuth.login('EnvSecretPass!9').token}`), true);
 
     // 2. systemName cannot be altered via updateCustomization, only via updateSystemName
-    const db = new As400Database(tmpDb);
+    const db = new ErpDatabase(tmpDb);
     db.updateCustomization({ systemName: 'BYPASS_ATTEMPT' });
-    assert.equal(db.getState().customization.systemName, 'IBM i5/AS400');
+    assert.equal(db.getState().customization.systemName, 'ACG ERP SERVER');
 
     const sysRes = db.updateSystemName('ROSSI ERP SERVER');
     assert.match(sysRes.message, /CPC7790/);
-    const dbReloaded = new As400Database(tmpDb);
+    const dbReloaded = new ErpDatabase(tmpDb);
     assert.equal(dbReloaded.getState().customization.systemName, 'ROSSI ERP SERVER');
 
     // 3. Multi-bank management & invoice bank selection in FatturaPA XML
@@ -435,7 +435,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
             },
           ],
         }),
-      (err: unknown) => err instanceof As400ServerError && err.code === 'CPF7717'
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF7717'
     );
 
     const bankUpdate = db.updateCompanyProfile({
@@ -524,6 +524,36 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     if (fs.existsSync(tmpAdmin)) fs.unlinkSync(tmpAdmin);
     if (fs.existsSync(tmpConfig)) fs.unlinkSync(tmpConfig);
     if (fs.existsSync(tmpCsv)) fs.unlinkSync(tmpCsv);
+  }
+});
+
+test('AdminAuthService locks out repeated invalid login attempts with CPF9108', () => {
+  const tmpAdmin = path.join(os.tmpdir(), `erp-lockout-${Date.now()}.json`);
+  const tmpConfig = path.join(os.tmpdir(), `erp-lockout-cfg-${Date.now()}.json`);
+  try {
+    const auth = new AdminAuthService(tmpAdmin, '', tmpConfig);
+    auth.claimInitialPassword('LockoutTest2026!');
+
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      assert.throws(
+        () => auth.login('WrongGuess99'),
+        (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9102' && err.status === 401
+      );
+    }
+
+    assert.throws(
+      () => auth.login('WrongGuess99'),
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9108' && err.status === 429
+    );
+
+    // Even valid password is blocked during active lockout window
+    assert.throws(
+      () => auth.login('LockoutTest2026!'),
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9108' && err.status === 429
+    );
+  } finally {
+    if (fs.existsSync(tmpAdmin)) fs.unlinkSync(tmpAdmin);
+    if (fs.existsSync(tmpConfig)) fs.unlinkSync(tmpConfig);
   }
 });
 

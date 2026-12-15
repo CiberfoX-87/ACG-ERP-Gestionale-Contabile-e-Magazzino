@@ -64,9 +64,9 @@ import {
 } from '../src/utils/csvEngine.ts';
 
 const DB_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DB_DIR, 'as400-db.json');
+const DB_FILE = path.join(DB_DIR, 'acg-erp-db.json');
 
-export class As400ServerError extends Error {
+export class ErpServerError extends Error {
   code: string;
   status: number;
   constructor(code: string, message: string, status = 400) {
@@ -76,7 +76,7 @@ export class As400ServerError extends Error {
   }
 }
 
-export class As400Database {
+export class ErpDatabase {
   private state: AccountingState;
   private dbFile: string;
 
@@ -197,7 +197,7 @@ export class As400Database {
     };
   }): { state: AccountingState; message: string } {
     if (!payload.date || !payload.documentRef?.trim() || !payload.description?.trim()) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF4101',
         'Data, riferimento documento e descrizione sono obbligatori.'
       );
@@ -205,7 +205,7 @@ export class As400Database {
 
     const check = validateJournalEntryLines(payload.lines);
     if (!check.valid) {
-      throw new As400ServerError('CPF4102', check.error ?? 'Scrittura sbilanciata.');
+      throw new ErpServerError('CPF4102', check.error ?? 'Scrittura sbilanciata.');
     }
 
     const maxNum = this.state.journalEntries.reduce((m, e) => Math.max(m, e.entryNumber), 0);
@@ -282,18 +282,18 @@ export class As400Database {
     message: string;
   } {
     if (!item.sku?.trim() || !item.name?.trim()) {
-      throw new As400ServerError('CPF5001', 'Codice SKU e descrizione articolo obbligatori.');
+      throw new ErpServerError('CPF5001', 'Codice SKU e descrizione articolo obbligatori.');
     }
     const cleanSku = item.sku.trim().toUpperCase();
     if (this.state.warehouseItems.some((w) => w.sku.toUpperCase() === cleanSku)) {
-      throw new As400ServerError('CPF5009', `Codice SKU "${cleanSku}" già presente in archivio.`);
+      throw new ErpServerError('CPF5009', `Codice SKU "${cleanSku}" già presente in archivio.`);
     }
 
     let cleanBarcode: string | undefined;
     if (item.barcode?.trim()) {
       const bcCheck = validateBarcodeFormat(item.barcode);
       if (!bcCheck.valid) {
-        throw new As400ServerError('CPF5010', bcCheck.error ?? 'Codice a barre non valido.');
+        throw new ErpServerError('CPF5010', bcCheck.error ?? 'Codice a barre non valido.');
       }
       cleanBarcode = bcCheck.normalized;
       if (
@@ -302,7 +302,7 @@ export class As400Database {
           (w) => (w.barcode ?? '').trim().toUpperCase() === cleanBarcode
         )
       ) {
-        throw new As400ServerError(
+        throw new ErpServerError(
           'CPF5011',
           `Codice barcode "${cleanBarcode}" già assegnato ad un altro articolo.`
         );
@@ -341,10 +341,10 @@ export class As400Database {
   }): { state: AccountingState; message: string } {
     const target = this.state.warehouseItems.find((w) => w.id === payload.itemId);
     if (!target) {
-      throw new As400ServerError('CPF5101', 'Articolo di magazzino non trovato.');
+      throw new ErpServerError('CPF5101', 'Articolo di magazzino non trovato.');
     }
     if (!payload.documentRef?.trim()) {
-      throw new As400ServerError('CPF5102', 'Riferimento DDT / Documento obbligatorio.');
+      throw new ErpServerError('CPF5102', 'Riferimento DDT / Documento obbligatorio.');
     }
 
     const result = applyStockMovementCMP(target, {
@@ -354,7 +354,7 @@ export class As400Database {
     });
 
     if (result.error) {
-      throw new As400ServerError('CPF5104', result.error);
+      throw new ErpServerError('CPF5104', result.error);
     }
 
     const newMovement = {
@@ -389,20 +389,20 @@ export class As400Database {
     existingId?: string
   ): { state: AccountingState; message: string } {
     if (!payload.ragioneSociale?.trim()) {
-      throw new As400ServerError('CPF3200', 'La Ragione Sociale è obbligatoria.');
+      throw new ErpServerError('CPF3200', 'La Ragione Sociale è obbligatoria.');
     }
     const pivaCheck = validatePartitaIva(payload.partitaIva);
     if (!pivaCheck.valid) {
-      throw new As400ServerError('CPF3201', pivaCheck.error ?? 'Partita IVA non valida.');
+      throw new ErpServerError('CPF3201', pivaCheck.error ?? 'Partita IVA non valida.');
     }
     const cf = (payload.codiceFiscale?.trim() || payload.partitaIva.trim()).toUpperCase();
     const cfCheck = validateCodiceFiscale(cf);
     if (!cfCheck.valid) {
-      throw new As400ServerError('CPF3202', cfCheck.error ?? 'Codice Fiscale non valido.');
+      throw new ErpServerError('CPF3202', cfCheck.error ?? 'Codice Fiscale non valido.');
     }
     const sdiCheck = validateCodiceSdi(payload.codiceSdi);
     if (!sdiCheck.valid) {
-      throw new As400ServerError('CPF3203', sdiCheck.error ?? 'Codice Destinatario SDI non valido.');
+      throw new ErpServerError('CPF3203', sdiCheck.error ?? 'Codice Destinatario SDI non valido.');
     }
 
     const clean: Omit<BusinessPartner, 'id'> = {
@@ -418,7 +418,7 @@ export class As400Database {
     if (existingId) {
       const exists = this.state.partners.some((p) => p.id === existingId);
       if (!exists) {
-        throw new As400ServerError('CPF3204', 'Soggetto non trovato in archivio.');
+        throw new ErpServerError('CPF3204', 'Soggetto non trovato in archivio.');
       }
       this.state = {
         ...this.state,
@@ -461,7 +461,7 @@ export class As400Database {
     note?: string;
   }): { state: AccountingState; message: string } {
     if (!payload.partnerId || !payload.documentNumber?.trim() || !(payload.amount > 0)) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF6101',
         'Soggetto, numero documento e importo positivo sono obbligatori.'
       );
@@ -502,10 +502,10 @@ export class As400Database {
   ): { state: AccountingState; message: string } {
     const target = this.state.scheduleItems.find((s) => s.id === scheduleId);
     if (!target) {
-      throw new As400ServerError('CPF6201', 'Partita scadenzario non trovata.');
+      throw new ErpServerError('CPF6201', 'Partita scadenzario non trovata.');
     }
     if (target.paidDate) {
-      throw new As400ServerError('CPF6202', 'La partita risulta già saldata.');
+      throw new ErpServerError('CPF6202', 'La partita risulta già saldata.');
     }
 
     const partner = this.state.partners.find((p) => p.id === target.partnerId);
@@ -553,14 +553,14 @@ export class As400Database {
   }): { state: AccountingState; invoice: ElectronicInvoice; message: string } {
     const partner = this.state.partners.find((p) => p.id === payload.partnerId);
     if (!partner) {
-      throw new As400ServerError('CPF7101', 'Selezionare un cliente o fornitore valido.');
+      throw new ErpServerError('CPF7101', 'Selezionare un cliente o fornitore valido.');
     }
     if (!payload.lines || payload.lines.length === 0) {
-      throw new As400ServerError('CPF7102', 'Inserire almeno una riga articolo/servizio.');
+      throw new ErpServerError('CPF7102', 'Inserire almeno una riga articolo/servizio.');
     }
     for (const l of payload.lines) {
       if (!l.description?.trim() || !(l.quantity > 0) || l.unitPrice < 0) {
-        throw new As400ServerError(
+        throw new ErpServerError(
           'CPF7103',
           'Ogni riga deve avere descrizione, quantità positiva e prezzo unitario valido.'
         );
@@ -619,7 +619,7 @@ export class As400Database {
     if (this.state.customization.enableAutoSdiValidation) {
       const check = validateInvoiceForSdi(created, this.state.company, partner);
       if (!check.valid) {
-        throw new As400ServerError('CPF7104', check.errors[0]);
+        throw new ErpServerError('CPF7104', check.errors[0]);
       }
     }
 
@@ -646,10 +646,10 @@ export class As400Database {
   public sendInvoiceToSdi(invoiceId: string): { state: AccountingState; message: string } {
     const target = this.state.invoices.find((i) => i.id === invoiceId);
     if (!target) {
-      throw new As400ServerError('CPF7201', 'Fattura elettronica non trovata.');
+      throw new ErpServerError('CPF7201', 'Fattura elettronica non trovata.');
     }
     if (target.sdiStatus === 'CONSEGNATA' || target.sdiStatus === 'ACCETTATA') {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF7202',
         `Il documento ${target.documentNumber} risulta già consegnato allo SDI (${target.sdiIdentifier ?? 'N/D'}).`
       );
@@ -658,7 +658,7 @@ export class As400Database {
     const partner = this.state.partners.find((p) => p.id === target.partnerId);
     const sdiCheck = validateInvoiceForSdi(target, this.state.company, partner);
     if (!sdiCheck.valid || !partner) {
-      throw new As400ServerError('CPF7203', `Validazione FatturaPA fallita: ${sdiCheck.errors[0]}`);
+      throw new ErpServerError('CPF7203', `Validazione FatturaPA fallita: ${sdiCheck.errors[0]}`);
     }
 
     const progNum = String(this.state.invoices.length + 240).padStart(5, '0');
@@ -806,7 +806,7 @@ export class As400Database {
   ): { state: AccountingState; message: string } {
     const target = this.state.invoices.find((i) => i.id === invoiceId);
     if (!target) {
-      throw new As400ServerError('CPF7201', 'Documento SDI non trovato.');
+      throw new ErpServerError('CPF7201', 'Documento SDI non trovato.');
     }
 
     this.state = {
@@ -847,10 +847,10 @@ export class As400Database {
   }): { state: AccountingState; ddt: TransportDocument; message: string } {
     const partner = this.state.partners.find((p) => p.id === payload.partnerId);
     if (!partner) {
-      throw new As400ServerError('CPF6501', 'Destinatario DDT obbligatorio.');
+      throw new ErpServerError('CPF6501', 'Destinatario DDT obbligatorio.');
     }
     if (!payload.lines || payload.lines.length === 0) {
-      throw new As400ServerError('CPF6502', 'Inserire almeno una riga merce nel DDT.');
+      throw new ErpServerError('CPF6502', 'Inserire almeno una riga merce nel DDT.');
     }
 
     const seq = 90 + this.state.transportDocuments.length;
@@ -891,10 +891,10 @@ export class As400Database {
       for (const [itemId, totalQty] of plannedQtyByItem.entries()) {
         const wh = this.state.warehouseItems.find((w) => w.id === itemId);
         if (!wh) {
-          throw new As400ServerError('CPF5101', 'Articolo di magazzino non trovato per scarico DDT.');
+          throw new ErpServerError('CPF5101', 'Articolo di magazzino non trovato per scarico DDT.');
         }
         if (totalQty > wh.quantity) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF5104',
             `Giacenza insufficiente per "${wh.name}": disponibili ${wh.quantity} ${wh.unit}, richiesti ${totalQty}.`
           );
@@ -937,10 +937,10 @@ export class As400Database {
   } {
     const ddt = this.state.transportDocuments.find((d) => d.id === ddtId);
     if (!ddt) {
-      throw new As400ServerError('CPF6520', 'Documento di Trasporto non trovato.');
+      throw new ErpServerError('CPF6520', 'Documento di Trasporto non trovato.');
     }
     if (ddt.convertedInvoiceId) {
-      throw new As400ServerError('CPF6521', 'Questo DDT risulta già fatturato.');
+      throw new ErpServerError('CPF6521', 'Questo DDT risulta già fatturato.');
     }
 
     const lines: InvoiceLine[] = ddt.lines.map((l, idx) => {
@@ -1002,7 +1002,7 @@ export class As400Database {
       ...patch,
       // systemName is strictly managed by admin-protected updateSystemName()
       systemName: current.systemName,
-      workstationId: (patch.workstationId ?? current.workstationId).trim().toUpperCase() || 'QPADEV0001',
+      workstationId: (patch.workstationId ?? current.workstationId).trim().toUpperCase() || 'PDL-0001',
       operatorUser: (patch.operatorUser ?? current.operatorUser).trim().toUpperCase() || 'CONTAB01',
       companyMonogram:
         (patch.companyMonogram ?? current.companyMonogram).trim().toUpperCase().slice(0, 5) || 'OMR',
@@ -1034,7 +1034,7 @@ export class As400Database {
   public updateSystemName(systemName: string): { state: AccountingState; message: string } {
     const clean = typeof systemName === 'string' ? systemName.trim() : '';
     if (clean.length < 2 || clean.length > 40) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF7790',
         'Il nome del sistema deve avere tra 2 e 40 caratteri.'
       );
@@ -1061,7 +1061,7 @@ export class As400Database {
     const current = this.state.company;
     const nextRagione = (patch.ragioneSociale ?? current.ragioneSociale).trim();
     if (!nextRagione || nextRagione.length > 160) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF7711',
         'La Ragione Sociale della ditta emittente è obbligatoria (max 160 caratteri).'
       );
@@ -1070,7 +1070,7 @@ export class As400Database {
     const nextPiva = (patch.partitaIva ?? current.partitaIva).trim().replace(/\s+/g, '');
     const pivaCheck = validatePartitaIva(nextPiva);
     if (!pivaCheck.valid) {
-      throw new As400ServerError('CPF7712', pivaCheck.error ?? 'Partita IVA ditta non valida.');
+      throw new ErpServerError('CPF7712', pivaCheck.error ?? 'Partita IVA ditta non valida.');
     }
 
     const nextCf = (
@@ -1080,7 +1080,7 @@ export class As400Database {
     ).toUpperCase();
     const cfCheck = validateCodiceFiscale(nextCf);
     if (!cfCheck.valid) {
-      throw new As400ServerError('CPF7713', cfCheck.error ?? 'Codice Fiscale ditta non valido.');
+      throw new ErpServerError('CPF7713', cfCheck.error ?? 'Codice Fiscale ditta non valido.');
     }
 
     const ibanRegex = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
@@ -1093,20 +1093,20 @@ export class As400Database {
       normalizedBanks = patch.bankAccounts.map((b, idx) => {
         const cleanBankName = (b.bankName ?? '').trim();
         if (!cleanBankName) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF7716',
             `Inserire il nome dell'istituto bancario per la riga #${idx + 1}.`
           );
         }
         const cleanIban = (b.iban ?? '').trim().replace(/\s+/g, '').toUpperCase();
         if (!ibanRegex.test(cleanIban)) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF7714',
             `Formato IBAN non valido per "${cleanBankName}" (${b.iban || 'vuoto'}).`
           );
         }
         if (seenIbans.has(cleanIban)) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF7717',
             `IBAN duplicato nelle banche d'appoggio: ${cleanIban}.`
           );
@@ -1115,7 +1115,7 @@ export class As400Database {
 
         const cleanBic = (b.bicSwift ?? '').trim().replace(/\s+/g, '').toUpperCase();
         if (cleanBic && !bicRegex.test(cleanBic)) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF7718',
             `Codice BIC/SWIFT non valido per "${cleanBankName}" (8 o 11 caratteri alfanumerici).`
           );
@@ -1138,7 +1138,7 @@ export class As400Database {
       if (patch.iban !== undefined) {
         const patchIban = patch.iban.trim().replace(/\s+/g, '').toUpperCase();
         if (patchIban && !ibanRegex.test(patchIban)) {
-          throw new As400ServerError(
+          throw new ErpServerError(
             'CPF7714',
             'Formato IBAN aziendale non valido (es. IT60X0306920700100000019283).'
           );
@@ -1182,7 +1182,7 @@ export class As400Database {
 
     const nextLiq = patch.liquidazioneIva ?? current.liquidazioneIva;
     if (nextLiq !== 'MENSILE' && nextLiq !== 'TRIMESTRALE') {
-      throw new As400ServerError('CPF7715', 'Periodicità liquidazione IVA non valida.');
+      throw new ErpServerError('CPF7715', 'Periodicità liquidazione IVA non valida.');
     }
 
     const updated: CompanyProfile = {
@@ -1558,7 +1558,7 @@ export class As400Database {
 
     const commit = (bytesProcessed?: number) => {
       if (summary.totalRows === 0) {
-        throw new As400ServerError(
+        throw new ErpServerError(
           'CPF8003',
           'Nessuna riga dati trovata dopo l’intestazione CSV.'
         );
@@ -1601,21 +1601,21 @@ export class As400Database {
       target !== 'SCADENZARIO' &&
       target !== 'PRIMA_NOTA'
     ) {
-      throw new As400ServerError('CPF8001', 'Archivio di destinazione CSV non valido.');
+      throw new ErpServerError('CPF8001', 'Archivio di destinazione CSV non valido.');
     }
     if (typeof payload.csvContent !== 'string' || !payload.csvContent.trim()) {
-      throw new As400ServerError('CPF8002', 'Contenuto CSV vuoto.');
+      throw new ErpServerError('CPF8002', 'Contenuto CSV vuoto.');
     }
 
     const parsed = parseCsvText(payload.csvContent, payload.delimiter ?? 'AUTO');
     if (parsed.rows.length === 0) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF8003',
         'Nessuna riga dati trovata dopo l’intestazione CSV.'
       );
     }
     if (parsed.rows.length > CSV_MAX_ROWS) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF8004',
         `Limite batch inline superato: massimo ${CSV_MAX_ROWS} righe per testo incollato (usare il caricamento file fino a 300 MB).`
       );
@@ -1650,12 +1650,12 @@ export class As400Database {
       target !== 'SCADENZARIO' &&
       target !== 'PRIMA_NOTA'
     ) {
-      throw new As400ServerError('CPF8001', 'Archivio di destinazione CSV non valido.');
+      throw new ErpServerError('CPF8001', 'Archivio di destinazione CSV non valido.');
     }
 
     const stat = await fs.promises.stat(payload.filePath);
     if (!stat.size) {
-      throw new As400ServerError('CPF8002', 'File CSV caricato vuoto.');
+      throw new ErpServerError('CPF8002', 'File CSV caricato vuoto.');
     }
 
     const runner = this.createCsvBatchRunner({

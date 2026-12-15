@@ -186,7 +186,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               id="ddt-partner"
               value={partnerId}
               onChange={(e) => handlePartnerChange(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {state.partners.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -205,7 +205,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               type="date"
               value={issueDate}
               onChange={(e) => setIssueDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -217,7 +217,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               id="ddt-causal"
               value={transportCausal}
               onChange={(e) => setTransportCausal(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="VENDITA">VENDITA</option>
               <option value="CONTO LAVORAZIONE">CONTO LAVORAZIONE</option>
@@ -235,7 +235,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               type="text"
               value={destinationAddress}
               onChange={(e) => setDestinationAddress(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -248,7 +248,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               type="text"
               value={carrierName}
               onChange={(e) => setCarrierName(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -261,7 +261,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               type="text"
               value={appearance}
               onChange={(e) => setAppearance(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -275,7 +275,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               min="1"
               value={packagesCount}
               onChange={(e) => setPackagesCount(e.target.value)}
-              className="as400-field w-20 text-right"
+              className="erp-field w-20 text-right"
             />
             <input
               aria-label="Peso lordo in Kg"
@@ -284,7 +284,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               min="0.1"
               value={grossWeightKg}
               onChange={(e) => setGrossWeightKg(e.target.value)}
-              className="as400-field w-24 text-right"
+              className="erp-field w-24 text-right"
             />
           </div>
 
@@ -297,7 +297,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
               type="text"
               value={transportStartedAt}
               onChange={(e) => setTransportStartedAt(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -320,7 +320,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
                 }}
                 placeholder="Scansiona Barcode / SKU (+1)"
                 aria-label="Scansione barcode articolo DDT"
-                className="as400-field text-xs w-52"
+                className="erp-field text-xs w-52"
               />
               <button
                 type="button"
@@ -391,7 +391,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
                           )
                         );
                       }}
-                      className="as400-select w-full"
+                      className="erp-select w-full"
                     >
                       {state.warehouseItems.map((w) => (
                         <option key={w.id} value={w.id}>
@@ -412,7 +412,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
                           )
                         )
                       }
-                      className="as400-field w-full"
+                      className="erp-field w-full"
                     />
                   </td>
                   <td className="py-1.5 px-2">
@@ -428,7 +428,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
                           prev.map((l) => (l.id === line.id ? { ...l, quantity: q } : l))
                         );
                       }}
-                      className="as400-field w-full text-right"
+                      className="erp-field w-full text-right"
                     />
                   </td>
                   <td className="py-1.5 px-2">
@@ -444,7 +444,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
                           prev.map((l) => (l.id === line.id ? { ...l, unitPrice: p } : l))
                         );
                       }}
-                      className="as400-field w-full text-right"
+                      className="erp-field w-full text-right"
                     />
                   </td>
                   <td className="py-1.5 pl-2 text-right">
@@ -478,7 +478,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Annotazioni autista / consegna..."
             aria-label="Annotazioni DDT"
-            className="as400-field text-xs w-72"
+            className="erp-field text-xs w-72"
           />
         </div>
 
@@ -514,7 +514,7 @@ export const DdtScreen: React.FC<DdtScreenProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cerca N° DDT, vettore, cliente..."
             aria-label="Cerca documenti di trasporto"
-            className="as400-field text-xs w-56"
+            className="erp-field text-xs w-56"
           />
         </div>
         <button

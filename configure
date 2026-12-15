@@ -1,0 +1,80 @@
+#!/usr/bin/env sh
+# Configuratore principale repository ACG ERP (Web/Server Node + Client PDL)
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PREFIX="/usr/local"
+PROFILE="release"
+TARGET=""
+
+usage() {
+  cat <<'EOF'
+Uso: ./configure [OPZIONI]
+
+Configura sia l'ambiente principale (Node.js/TypeScript) che il client PDL (Rust).
+
+Opzioni:
+  --prefix=DIR       Directory di installazione (predefinita: /usr/local)
+  --release          Profilo ottimizzato release (predefinito)
+  --debug            Profilo debug
+  --target=TRIPLE    Target Rust per il client PDL
+  -h, --help         Mostra questo messaggio di aiuto
+EOF
+}
+
+# Conserva gli argomenti per inoltrarli in sicurezza a client/configure
+for arg in "$@"; do
+  case "$arg" in
+    --prefix=*)
+      PREFIX="${arg#*=}"
+      ;;
+    --release)
+      PROFILE="release"
+      ;;
+    --debug)
+      PROFILE="debug"
+      ;;
+    --target=*)
+      TARGET="${arg#*=}"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+  esac
+done
+
+case "$PREFIX" in
+  ""|*[!A-Za-z0-9_./:-]*)
+    echo "Errore: percorso --prefix non valido: $PREFIX" >&2
+    exit 1
+    ;;
+esac
+
+HOST_OS="$(uname -s 2>/dev/null || echo Unknown)"
+NODE_BIN="$(command -v node 2>/dev/null || true)"
+NPM_BIN="$(command -v npm 2>/dev/null || true)"
+NPX_BIN="$(command -v npx 2>/dev/null || true)"
+CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
+
+cat > "${SCRIPT_DIR}/config.mk" <<EOF
+# Generato automaticamente da ./configure - non modificare manualmente
+PREFIX := ${PREFIX}
+PROFILE := ${PROFILE}
+TARGET := ${TARGET}
+HOST_OS := ${HOST_OS}
+NODE := ${NODE_BIN}
+NPM := ${NPM_BIN}
+NPX := ${NPX_BIN}
+CARGO := ${CARGO_BIN}
+EOF
+
+echo "Configurazione root ACG ERP completata:"
+echo "  Sistema host : ${HOST_OS}"
+echo "  Node.js      : ${NODE_BIN:-NON TROVATO}"
+echo "  npm          : ${NPM_BIN:-NON TROVATO}"
+echo "  Cargo (Rust) : ${CARGO_BIN:-NON TROVATO (compilazione client PDL disabilitata fino all'installazione)}"
+echo "  File creato  : ${SCRIPT_DIR}/config.mk"
+echo ""
+
+sh "${SCRIPT_DIR}/client/configure" "$@"

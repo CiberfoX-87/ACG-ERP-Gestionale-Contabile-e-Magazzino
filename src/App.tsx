@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { TerminalFrame, FunctionKeyDef } from './components/TerminalFrame';
 import { PdfPreviewModal, DocumentPreviewPayload } from './components/PdfPreviewModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
-import { MenuScreen, As400Route } from './screens/MenuScreen';
+import { MenuScreen, ErpRoute } from './screens/MenuScreen';
 import { JournalScreen } from './screens/JournalScreen';
 import { LedgerAndBalanceScreen } from './screens/LedgerAndBalanceScreen';
 import { WarehouseScreen, WarehouseSubMode } from './screens/WarehouseScreen';
@@ -12,12 +12,12 @@ import { InvoicesSdiScreen } from './screens/InvoicesSdiScreen';
 import { DdtScreen } from './screens/DdtScreen';
 import { CustomizationScreen } from './screens/CustomizationScreen';
 import { ImportCsvScreen } from './screens/ImportCsvScreen';
-import { useAs400Client } from './hooks/useAs400Client';
+import { useErpClient } from './hooks/useErpClient';
 import { useBarcodeScanner } from './hooks/useBarcodeScanner';
 import { findWarehouseItemByScan, playScannerBeep } from './utils/barcodeSupport';
 import type { CsvImportTarget } from './utils/csvEngine';
 
-const ROUTE_META: Record<As400Route, { pgm: string; title: string }> = {
+const ROUTE_META: Record<ErpRoute, { pgm: string; title: string }> = {
   MENU: { pgm: 'ACG000M', title: 'MENU PRINCIPALE CONTABILITÀ E MAGAZZINO' },
   PRIMA_NOTA: { pgm: 'ACG101R', title: 'GESTIONE PRIMA NOTA E PARTITA DOPPIA' },
   NUOVA_SCRITTURA: { pgm: 'ACG102R', title: 'IMMISSIONE SCRITTURA CONTABILE' },
@@ -64,16 +64,16 @@ export default function App() {
     importCsv,
     importCsvFileStreaming,
     resetServerDatabase,
-  } = useAs400Client();
+  } = useErpClient();
 
-  const [route, setRoute] = useState<As400Route>('MENU');
+  const [route, setRoute] = useState<ErpRoute>('MENU');
   const [warehouseMode, setWarehouseMode] = useState<WarehouseSubMode>('GIACENZE');
   const [warehouseInitialSearch, setWarehouseInitialSearch] = useState('');
   const [csvTarget, setCsvTarget] = useState<CsvImportTarget>('MAGAZZINO');
   const [preview, setPreview] = useState<DocumentPreviewPayload | null>(null);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
 
-  const navigateTo = useCallback((next: As400Route) => {
+  const navigateTo = useCallback((next: ErpRoute) => {
     setRoute(next);
     if (next === 'MAGAZZINO') setWarehouseMode('GIACENZE');
     if (next === 'MOVIMENTO_MAG') setWarehouseMode('REGISTRA_MOVIMENTO');

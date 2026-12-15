@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { As400ServerError } from './database.ts';
+import { ErpServerError } from './database.ts';
 
 export type AdminAuthMode = 'ENV' | 'CONFIG_FILE' | 'CLAIMED' | 'UNCLAIMED';
 
@@ -24,9 +24,11 @@ interface DedicatedConfigCredential {
   sessionSecret?: string;
 }
 
-const DEFAULT_ADMIN_FILE = path.resolve(process.cwd(), 'data', 'as400-admin.json');
+const DEFAULT_ADMIN_FILE = path.resolve(process.cwd(), 'data', 'acg-admin.json');
 const DEFAULT_CONFIG_FILE = path.resolve(process.cwd(), 'config', 'admin.config.json');
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 ore
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_WINDOW_MS = 60 * 1000; // 60 secondi
 const EPHEMERAL_SECRET = crypto.randomBytes(32);
 
 export class AdminAuthService {
@@ -34,6 +36,8 @@ export class AdminAuthService {
   private configFile: string;
   private envPasscodeOverride?: string;
   private cachedRecord: StoredAdminCredential | null = null;
+  private failedAttempts = 0;
+  private lockoutUntil = 0;
 
   constructor(
     adminFile = DEFAULT_ADMIN_FILE,
@@ -171,15 +175,53 @@ export class AdminAuthService {
 
   private validatePasswordPolicy(password: string): string {
     if (typeof password !== 'string') {
-      throw new As400ServerError('CPF9103', 'Password amministratore non valida.');
+      throw new ErpServerError('CPF9103', 'Password amministratore non valida.');
     }
     if (password.length < 6 || password.length > 128) {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF9104',
         'La password amministratore deve avere tra 6 e 128 caratteri.'
       );
     }
     return password;
+  }
+
+  private assertNotLockedOut(): void {
+    const now = Date.now();
+    if (this.lockoutUntil > now) {
+      const remainingSec = Math.max(1, Math.ceil((this.lockoutUntil - now) / 1000));
+      throw new ErpServerError(
+        'CPF9108',
+        `Troppi tentativi di accesso falliti. Riprovare tra ${remainingSec} secondi.`,
+        429
+      );
+    }
+    if (this.lockoutUntil !== 0 && now >= this.lockoutUntil) {
+      this.lockoutUntil = 0;
+      this.failedAttempts = 0;
+    }
+  }
+
+  private recordFailedAttempt(): never {
+    this.failedAttempts += 1;
+    if (this.failedAttempts >= MAX_FAILED_ATTEMPTS) {
+      this.lockoutUntil = Date.now() + LOCKOUT_WINDOW_MS;
+      throw new ErpServerError(
+        'CPF9108',
+        'Troppi tentativi di accesso errati (5/5). Accesso temporaneamente bloccato per 60 secondi.',
+        429
+      );
+    }
+    throw new ErpServerError(
+      'CPF9102',
+      'Password di amministrazione non corretta. Accesso negato.',
+      401
+    );
+  }
+
+  private resetLockout(): void {
+    this.failedAttempts = 0;
+    this.lockoutUntil = 0;
   }
 
   private verifyPassword(password: string): boolean {
@@ -223,7 +265,7 @@ export class AdminAuthService {
     const now = Date.now();
     const exp = now + TOKEN_TTL_MS;
     const payload = Buffer.from(
-      JSON.stringify({ sub: 'AS400_ADMIN', iat: now, exp }),
+      JSON.stringify({ sub: 'ACG_ADMIN', iat: now, exp }),
       'utf-8'
     ).toString('base64url');
     const sig = crypto
@@ -243,7 +285,7 @@ export class AdminAuthService {
     message: string;
   } {
     if (this.getMode() !== 'UNCLAIMED') {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF9101',
         'La password di amministrazione risulta già configurata sul server.',
         409
@@ -257,6 +299,7 @@ export class AdminAuthService {
       salt,
       updatedAt: new Date().toISOString(),
     });
+    this.resetLockout();
     const issued = this.issueToken();
     return {
       ...issued,
@@ -272,19 +315,17 @@ export class AdminAuthService {
     message: string;
   } {
     if (this.getMode() === 'UNCLAIMED') {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF9105',
         'Nessuna password amministratore configurata. Eseguire prima la configurazione iniziale.',
         400
       );
     }
+    this.assertNotLockedOut();
     if (!this.verifyPassword(password)) {
-      throw new As400ServerError(
-        'CPF9102',
-        'Password di amministrazione non corretta. Accesso negato.',
-        401
-      );
+      this.recordFailedAttempt();
     }
+    this.resetLockout();
     const issued = this.issueToken();
     return {
       ...issued,
@@ -301,26 +342,24 @@ export class AdminAuthService {
   } {
     const mode = this.getMode();
     if (mode === 'ENV') {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF9106',
         'La password è gestita tramite variabile ambiente ADMIN_PASSCODE sul server.',
         400
       );
     }
     if (mode === 'CONFIG_FILE') {
-      throw new As400ServerError(
+      throw new ErpServerError(
         'CPF9107',
         `La password è gestita tramite file di configurazione dedicato (${this.getDisplayConfigPath()}). Modificare il file sul server.`,
         400
       );
     }
+    this.assertNotLockedOut();
     if (!this.verifyPassword(currentPassword)) {
-      throw new As400ServerError(
-        'CPF9102',
-        'Password amministratore attuale non corretta.',
-        401
-      );
+      this.recordFailedAttempt();
     }
+    this.resetLockout();
     const clean = this.validatePasswordPolicy(newPassword);
     const salt = crypto.randomBytes(16).toString('hex');
     const passwordHash = crypto.scryptSync(clean, salt, 64).toString('hex');
@@ -361,7 +400,7 @@ export class AdminAuthService {
         sub?: string;
         exp?: number;
       };
-      return parsed?.sub === 'AS400_ADMIN' && typeof parsed.exp === 'number' && parsed.exp > Date.now();
+      return parsed?.sub === 'ACG_ADMIN' && typeof parsed.exp === 'number' && parsed.exp > Date.now();
     } catch {
       return false;
     }

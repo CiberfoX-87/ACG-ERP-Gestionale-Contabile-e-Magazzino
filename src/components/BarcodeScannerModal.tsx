@@ -258,7 +258,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                   step="1"
                   value={qtyPerScan}
                   onChange={(e) => setQtyPerScan(e.target.value)}
-                  className="as400-field w-20 text-right"
+                  className="erp-field w-20 text-right"
                 />
               </div>
             )}
@@ -275,7 +275,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               value={scanInput}
               onChange={(e) => setScanInput(e.target.value)}
               placeholder="Spara barcode (es. 8004582000016) + INVIO"
-              className="as400-field flex-1 min-w-[200px]"
+              className="erp-field flex-1 min-w-[200px]"
             />
             <button
               type="submit"

@@ -584,7 +584,7 @@ export function validateCsvPreview(
 
 export const CSV_SAMPLE_TEMPLATES: Record<CsvImportTarget, { filename: string; content: string; columnsHint: string }> = {
   MAGAZZINO: {
-    filename: 'modello_magazzino_as400.csv',
+    filename: 'modello_magazzino_erp.csv',
     columnsHint: 'sku;barcode;descrizione;categoria;um;iva;giacenza;scorta_min;cmp;prezzo_vendita;ubicazione',
     content: [
       'sku;barcode;descrizione;categoria;um;iva;giacenza;scorta_min;cmp;prezzo_vendita;ubicazione',
@@ -594,7 +594,7 @@ export const CSV_SAMPLE_TEMPLATES: Record<CsvImportTarget, { filename: string; c
     ].join('\n'),
   },
   PARTNERS: {
-    filename: 'modello_fornitori_clienti_as400.csv',
+    filename: 'modello_fornitori_clienti_erp.csv',
     columnsHint: 'tipo;ragione_sociale;partita_iva;codice_fiscale;codice_sdi;pec;indirizzo;cap;citta;provincia;iban;pagamento',
     content: [
       'tipo;ragione_sociale;partita_iva;codice_fiscale;codice_sdi;pec;indirizzo;cap;citta;provincia;iban;pagamento',
@@ -603,7 +603,7 @@ export const CSV_SAMPLE_TEMPLATES: Record<CsvImportTarget, { filename: string; c
     ].join('\n'),
   },
   SCADENZARIO: {
-    filename: 'modello_scadenzario_as400.csv',
+    filename: 'modello_scadenzario_erp.csv',
     columnsHint: 'direzione;partita_iva;numero_documento;data_documento;scadenza;importo;metodo_pagamento;note',
     content: [
       'direzione;partita_iva;numero_documento;data_documento;scadenza;importo;metodo_pagamento;note',
@@ -612,7 +612,7 @@ export const CSV_SAMPLE_TEMPLATES: Record<CsvImportTarget, { filename: string; c
     ].join('\n'),
   },
   PRIMA_NOTA: {
-    filename: 'modello_prima_nota_as400.csv',
+    filename: 'modello_prima_nota_erp.csv',
     columnsHint: 'data;causale;documento;descrizione;conto_dare;conto_avere;importo',
     content: [
       'data;causale;documento;descrizione;conto_dare;conto_avere;importo',

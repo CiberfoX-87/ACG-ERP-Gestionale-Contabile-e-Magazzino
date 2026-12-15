@@ -779,10 +779,10 @@ export const INITIAL_ACCOUNTING_STATE: AccountingState = {
     },
   ],
   customization: {
-    systemName: 'IBM i5/AS400',
+    systemName: 'ACG ERP SERVER',
     terminalTheme: 'VERDE_P39',
     terminalDensity: 'STANDARD',
-    workstationId: 'QPADEV0001',
+    workstationId: 'PDL-CONTAB01',
     operatorUser: 'CONTAB01',
     pdfLayout: 'CLASSICO_FORMALE',
     pdfPrimaryColor: '#0f172a',

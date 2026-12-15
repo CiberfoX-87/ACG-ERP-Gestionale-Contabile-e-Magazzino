@@ -1,0 +1,46 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: acg-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:-root_change_me}"
+      MARIADB_DATABASE: "acg_erp"
+      MARIADB_USER: "acg_srv"
+      MARIADB_PASSWORD: "${MARIADB_PASSWORD:-acg_secret_change_me}"
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  acg-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+    container_name: acg-rust-server
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "mysql://acg_srv:${MARIADB_PASSWORD:-acg_secret_change_me}@mariadb:3306/acg_erp"
+      SERVER_BIND_ADDR: "0.0.0.0:8443"
+      ACG_PDL_TOKEN: "${ACG_PDL_TOKEN:-}"
+      GPG_BINARY: "gpg"
+      GPG_HOMEDIR: "/var/lib/acg-server/gnupg"
+      GPG_RECIPIENT: "${GPG_RECIPIENT:-vault@officinerossi.it}"
+      GPG_PASSPHRASE: "${GPG_PASSPHRASE:-}"
+      BLIND_INDEX_HMAC_KEY: "${BLIND_INDEX_HMAC_KEY:-change_me_hmac_secret_minimum_32_bytes}"
+      RUST_LOG: "acg_server=info,tower_http=info"
+    ports:
+      - "8443:8443"
+    volumes:
+      - ../gnupg-vault:/var/lib/acg-server/gnupg
+
+volumes:
+  mariadb_data:

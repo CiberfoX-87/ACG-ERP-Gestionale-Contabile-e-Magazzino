@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="AcgErpClientSettings">
+    <ClientRootDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..'))</ClientRootDir>
+    <CargoExe Condition="'$(CargoExe)' == ''">cargo</CargoExe>
+    <OutputBinName>acg-pdl.exe</OutputBinName>
+    <RustTarget Condition="'$(Platform)' == 'x64'">x86_64-pc-windows-msvc</RustTarget>
+    <RustTarget Condition="'$(Platform)' == 'ARM64'">aarch64-pc-windows-msvc</RustTarget>
+    <CargoProfileDir Condition="'$(Configuration)' == 'Debug'">debug</CargoProfileDir>
+    <CargoProfileDir Condition="'$(Configuration)' == 'Release'">release</CargoProfileDir>
+    <OutBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)-$(Platform)\</OutBinDir>
+    <NMakeOutBin>$(OutBinDir)$(OutputBinName)</NMakeOutBin>
+  </PropertyGroup>
+</Project>

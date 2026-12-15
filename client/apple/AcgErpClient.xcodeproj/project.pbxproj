@@ -1,0 +1,187 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXFileReference section */
+		A10000000000000000000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Config.xcconfig; path = ../Config.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = ../Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000003 /* build-macos.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; name = "build-macos.sh"; path = "../build-macos.sh"; sourceTree = "<group>"; };
+		A10000000000000000000004 /* Cargo.toml */ = {isa = PBXFileReference; lastKnownFileType = text; name = Cargo.toml; path = ../../Cargo.toml; sourceTree = "<group>"; };
+		A10000000000000000000005 /* pdl-config.toml.example */ = {isa = PBXFileReference; lastKnownFileType = text; name = "pdl-config.toml.example"; path = "../../pdl-config.toml.example"; sourceTree = "<group>"; };
+		A10000000000000000000006 /* main.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = main.rs; path = ../../src/main.rs; sourceTree = "<group>"; };
+		A10000000000000000000007 /* config.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = config.rs; path = ../../src/config.rs; sourceTree = "<group>"; };
+		A10000000000000000000008 /* api_client.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = api_client.rs; path = ../../src/api_client.rs; sourceTree = "<group>"; };
+		A10000000000000000000009 /* app.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = app.rs; path = ../../src/app.rs; sourceTree = "<group>"; };
+		A1000000000000000000000A /* ui.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = ui.rs; path = ../../src/ui.rs; sourceTree = "<group>"; };
+		A1000000000000000000000B /* lib.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = lib.rs; path = ../../crates/shared/src/lib.rs; sourceTree = "<group>"; };
+		A1000000000000000000000C /* models.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = models.rs; path = ../../crates/shared/src/models.rs; sourceTree = "<group>"; };
+		A1000000000000000000000D /* compliance.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = compliance.rs; path = ../../crates/shared/src/compliance.rs; sourceTree = "<group>"; };
+		A1000000000000000000000E /* engine.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = engine.rs; path = ../../crates/shared/src/engine.rs; sourceTree = "<group>"; };
+		A1000000000000000000000F /* seed.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = seed.rs; path = ../../crates/shared/src/seed.rs; sourceTree = "<group>"; };
+		A10000000000000000000010 /* acg-pdl */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "acg-pdl"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000020 /* Client Sources */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000006 /* main.rs */,
+				A10000000000000000000007 /* config.rs */,
+				A10000000000000000000008 /* api_client.rs */,
+				A10000000000000000000009 /* app.rs */,
+				A1000000000000000000000A /* ui.rs */,
+			);
+			name = "Client Sources";
+			sourceTree = "<group>";
+		};
+		A10000000000000000000021 /* Shared Crate */ = {
+			isa = PBXGroup;
+			children = (
+				A1000000000000000000000B /* lib.rs */,
+				A1000000000000000000000C /* models.rs */,
+				A1000000000000000000000D /* compliance.rs */,
+				A1000000000000000000000E /* engine.rs */,
+				A1000000000000000000000F /* seed.rs */,
+			);
+			name = "Shared Crate";
+			sourceTree = "<group>";
+		};
+		A10000000000000000000022 /* Apple Config */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000001 /* Config.xcconfig */,
+				A10000000000000000000002 /* Info.plist */,
+				A10000000000000000000003 /* build-macos.sh */,
+				A10000000000000000000004 /* Cargo.toml */,
+				A10000000000000000000005 /* pdl-config.toml.example */,
+			);
+			name = "Apple Config";
+			sourceTree = "<group>";
+		};
+		A10000000000000000000023 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000010 /* acg-pdl */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A1000000000000000000002F = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000020 /* Client Sources */,
+				A10000000000000000000021 /* Shared Crate */,
+				A10000000000000000000022 /* Apple Config */,
+				A10000000000000000000023 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXLegacyTarget section */
+		A10000000000000000000040 /* AcgErpClient */ = {
+			isa = PBXLegacyTarget;
+			buildArgumentsString = "\"$(PROJECT_DIR)/../build-macos.sh\"";
+			buildConfigurationList = A10000000000000000000051 /* Build configuration list for PBXLegacyTarget "AcgErpClient" */;
+			buildPhases = (
+			);
+			buildToolPath = /bin/sh;
+			buildWorkingDirectory = "$(PROJECT_DIR)/../..";
+			dependencies = (
+			);
+			name = AcgErpClient;
+			passBuildSettingsInEnvironment = 1;
+			productName = acg-pdl;
+			productReference = A10000000000000000000010 /* acg-pdl */;
+		};
+/* End PBXLegacyTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000030 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1540;
+			};
+			buildConfigurationList = A10000000000000000000050 /* Build configuration list for PBXProject "AcgErpClient" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = it;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				it,
+				en,
+				Base,
+			);
+			mainGroup = A1000000000000000000002F;
+			productRefGroup = A10000000000000000000023 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000040 /* AcgErpClient */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000060 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000000061 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				ONLY_ACTIVE_ARCH = NO;
+			};
+			name = Release;
+		};
+		A10000000000000000000062 /* Debug */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "acg-pdl";
+			};
+			name = Debug;
+		};
+		A10000000000000000000063 /* Release */ = {
+			isa = PBXBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000001 /* Config.xcconfig */;
+			buildSettings = {
+				PRODUCT_NAME = "acg-pdl";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000050 /* Build configuration list for PBXProject "AcgErpClient" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000060 /* Debug */,
+				A10000000000000000000061 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000051 /* Build configuration list for PBXLegacyTarget "AcgErpClient" */ = {
+			isa = PBXConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000062 /* Debug */,
+				A10000000000000000000063 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = A10000000000000000000030 /* Project object */;
+}

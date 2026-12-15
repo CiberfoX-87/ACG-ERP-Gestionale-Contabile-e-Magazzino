@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{B7E3A410-5F2C-4E91-9A3B-1D8C4F207E11}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <RootNamespace>AcgErpClient</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(MSBuildProjectDirectory)\AcgErpClient.props" />
+
+  <PropertyGroup>
+    <OutDir>$(OutBinDir)</OutDir>
+    <IntDir>$(ClientRootDir)\target\$(RustTarget)\$(CargoProfileDir)\</IntDir>
+    <NMakeBuildCommandLine>cmd.exe /c ""$(MSBuildProjectDirectory)\build-windows.bat" build $(Configuration) $(Platform)"</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>cmd.exe /c ""$(MSBuildProjectDirectory)\build-windows.bat" rebuild $(Configuration) $(Platform)"</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>cmd.exe /c ""$(MSBuildProjectDirectory)\build-windows.bat" clean $(Configuration) $(Platform)"</NMakeCleanCommandLine>
+    <NMakeOutput>$(NMakeOutBin)</NMakeOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\Cargo.toml" />
+    <None Include="..\pdl-config.toml.example" />
+    <None Include="..\src\main.rs" />
+    <None Include="..\src\config.rs" />
+    <None Include="..\src\api_client.rs" />
+    <None Include="..\src\app.rs" />
+    <None Include="..\src\ui.rs" />
+    <None Include="..\crates\shared\Cargo.toml" />
+    <None Include="..\crates\shared\src\lib.rs" />
+    <None Include="..\crates\shared\src\models.rs" />
+    <None Include="..\crates\shared\src\compliance.rs" />
+    <None Include="..\crates\shared\src\engine.rs" />
+    <None Include="..\crates\shared\src\seed.rs" />
+    <None Include="build-windows.bat" />
+    <None Include="AcgErpClient.props" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

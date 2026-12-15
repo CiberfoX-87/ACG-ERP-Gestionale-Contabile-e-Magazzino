@@ -280,7 +280,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               id="sdi-tipo"
               value={documentTipo}
               onChange={(e) => handleTipoChange(e.target.value as DocumentTipo)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="TD01">TD01 · Fattura Vendita</option>
               <option value="TD04">TD04 · Nota di Credito</option>
@@ -299,7 +299,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               id="sdi-partner"
               value={partnerId}
               onChange={(e) => setPartnerId(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {eligiblePartners.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -318,7 +318,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               type="date"
               value={issueDate}
               onChange={(e) => setIssueDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -353,7 +353,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                   id="sdi-rc-nat"
                   value={rcNatura}
                   onChange={(e) => setRcNatura(e.target.value as ReverseChargeNatura)}
-                  className="as400-select w-full text-xs"
+                  className="erp-select w-full text-xs"
                 >
                   {REVERSE_CHARGE_CATALOG.map((item) => (
                     <option key={item.natura} value={item.natura}>
@@ -370,7 +370,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                   id="sdi-rc-vat"
                   value={virtualVatRate}
                   onChange={(e) => setVirtualVatRate(Number(e.target.value) as VatRate)}
-                  className="as400-select w-full text-xs"
+                  className="erp-select w-full text-xs"
                 >
                   <option value={22}>22% (Aliquota Ordinaria Integrata)</option>
                   <option value={10}>10% (Aliquota Ridotta Integrata)</option>
@@ -402,7 +402,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                 }}
                 placeholder="Scansiona Barcode / SKU (+1)"
                 aria-label="Scansione barcode articolo fattura"
-                className="as400-field text-xs w-52"
+                className="erp-field text-xs w-52"
               />
               <button
                 type="button"
@@ -477,7 +477,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                             )
                           );
                         }}
-                        className="as400-select w-full"
+                        className="erp-select w-full"
                       >
                         <option value="">SERVIZIO LIBERO</option>
                         {state.warehouseItems.map((w) => (
@@ -499,7 +499,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                             )
                           )
                         }
-                        className="as400-field w-full"
+                        className="erp-field w-full"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -515,7 +515,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                             prev.map((l) => (l.id === line.id ? { ...l, quantity: q } : l))
                           );
                         }}
-                        className="as400-field w-full text-right"
+                        className="erp-field w-full text-right"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -531,7 +531,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                             prev.map((l) => (l.id === line.id ? { ...l, unitPrice: p } : l))
                           );
                         }}
-                        className="as400-field w-full text-right"
+                        className="erp-field w-full text-right"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -547,7 +547,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
                               prev.map((l) => (l.id === line.id ? { ...l, vatRate: r } : l))
                             );
                           }}
-                          className="as400-select w-full"
+                          className="erp-select w-full"
                         >
                           <option value={22}>22%</option>
                           <option value={10}>10%</option>
@@ -584,7 +584,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               value={causale}
               onChange={(e) => setCausale(e.target.value)}
               placeholder="Fornitura / Lavorazione CNC"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -595,7 +595,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               id="sdi-pm"
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="BONIFICO_SEPA">BONIFICO SEPA</option>
               <option value="RIBA">RI.BA.</option>
@@ -611,7 +611,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               id="sdi-bank"
               value={bankAccountId}
               onChange={(e) => setBankAccountId(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {(state.company.bankAccounts ?? [])
                 .filter((b) => b.active)
@@ -632,7 +632,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -724,7 +724,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cerca N° fattura, SDI, soggetto..."
             aria-label="Cerca fatture elettroniche"
-            className="as400-field text-xs w-52 ml-1"
+            className="erp-field text-xs w-52 ml-1"
           />
         </div>
 

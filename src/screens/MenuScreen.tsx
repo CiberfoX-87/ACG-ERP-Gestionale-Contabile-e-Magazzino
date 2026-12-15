@@ -10,7 +10,7 @@ import {
 import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
 import { REFERENCE_TODAY } from '../data/seedData';
 
-export type As400Route =
+export type ErpRoute =
   | 'MENU'
   | 'PRIMA_NOTA'
   | 'NUOVA_SCRITTURA'
@@ -27,11 +27,11 @@ export type As400Route =
 
 interface MenuScreenProps {
   state: AccountingState;
-  onSelectRoute: (route: As400Route) => void;
+  onSelectRoute: (route: ErpRoute) => void;
   onResetArchives: () => void;
 }
 
-const MENU_OPTIONS: { num: string; label: string; cmd: string; route: As400Route }[] = [
+const MENU_OPTIONS: { num: string; label: string; cmd: string; route: ErpRoute }[] = [
   { num: '1', label: 'Gestione Prima Nota e Partita Doppia', cmd: 'WRKPNT', route: 'PRIMA_NOTA' },
   { num: '2', label: 'Immissione Rapida Scrittura Contabile', cmd: 'ADDJRN', route: 'NUOVA_SCRITTURA' },
   { num: '3', label: 'Piano dei Conti e Saldi Contabili', cmd: 'DSPPDC', route: 'PIANO_CONTI' },
@@ -61,7 +61,7 @@ export const MenuScreen: React.FC<MenuScreenProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left: Classic IBM ACG Numbered Menu */}
+      {/* Left: Classic ACG ERP Numbered Menu */}
       <section className="lg:col-span-7 space-y-4">
         <div className="text-[#22d3ee] font-semibold">
           Selezionare una delle seguenti opzioni (o digitare il comando nella riga ===&gt;):

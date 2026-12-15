@@ -91,7 +91,7 @@ export const LedgerAndBalanceScreen: React.FC<LedgerAndBalanceScreenProps> = ({
               id="pdc-sec"
               value={sectionFilter}
               onChange={(e) => setSectionFilter(e.target.value)}
-              className="as400-select text-xs"
+              className="erp-select text-xs"
             >
               <option value="TUTTE">TUTTE LE SEZIONI</option>
               <option value="ATTIVO">ATTIVO</option>
@@ -117,7 +117,7 @@ export const LedgerAndBalanceScreen: React.FC<LedgerAndBalanceScreenProps> = ({
               id="iva-per"
               value={ivaPeriod}
               onChange={(e) => setIvaPeriod(e.target.value)}
-              className="as400-select text-xs"
+              className="erp-select text-xs"
             >
               <option value="2026-11">NOVEMBRE 2026</option>
               <option value="2026-10">OTTOBRE 2026</option>

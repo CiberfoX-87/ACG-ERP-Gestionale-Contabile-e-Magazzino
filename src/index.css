@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   html, body {
@@ -17,7 +17,7 @@
   }
 }
 
-.as400-field {
+.erp-field {
   background-color: #071209;
   color: #fde047;
   border: none;
@@ -26,12 +26,12 @@
   padding: 2px 6px;
 }
 
-.as400-field:focus {
+.erp-field:focus {
   background-color: #0d2211;
   border-bottom: 2px solid #fde047;
 }
 
-.as400-select {
+.erp-select {
   background-color: #071209;
   color: #fde047;
   border: 1px solid #166534;
@@ -39,131 +39,131 @@
   padding: 2px 6px;
 }
 
-.as400-select:focus {
+.erp-select:focus {
   border-color: #fde047;
 }
 
-.as400-reverse-error {
+.erp-reverse-error {
   background-color: #991b1b;
   color: #fef2f2;
 }
 
-.as400-reverse-ok {
+.erp-reverse-ok {
   background-color: #14532d;
   color: #dcfce7;
 }
 
 /* Customization Engine: Live Terminal Phosphor Themes */
-.as400-terminal-root[data-theme="AMBRA_P3"] {
+.erp-terminal-root[data-theme="AMBRA_P3"] {
   background-color: #090602 !important;
   color: #fbbf24 !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#040a05\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#050d07\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#040a05\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#050d07\] {
   background-color: #120b03 !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#0c2612\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#14532d\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#0c2612\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .bg-\[\#14532d\] {
   background-color: #451a03 !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .border-\[\#166534\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .border-\[\#14532d\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .border-\[\#22c55e\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .border-\[\#4ade80\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .border-\[\#166534\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .border-\[\#14532d\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .border-\[\#22c55e\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .border-\[\#4ade80\] {
   border-color: #b45309 !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#4ade80\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#22c55e\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#dcfce7\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#4ade80\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#22c55e\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#dcfce7\] {
   color: #f59e0b !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#bbf7d0\],
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#f0fdf4\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#bbf7d0\],
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#f0fdf4\] {
   color: #fef3c7 !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .text-\[\#22d3ee\] {
+.erp-terminal-root[data-theme="AMBRA_P3"] .text-\[\#22d3ee\] {
   color: #fb923c !important;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .as400-field,
-.as400-terminal-root[data-theme="AMBRA_P3"] .as400-select {
+.erp-terminal-root[data-theme="AMBRA_P3"] .erp-field,
+.erp-terminal-root[data-theme="AMBRA_P3"] .erp-select {
   background-color: #1c1104;
   border-color: #b45309;
   color: #fef3c7;
 }
-.as400-terminal-root[data-theme="AMBRA_P3"] .as400-field::placeholder {
+.erp-terminal-root[data-theme="AMBRA_P3"] .erp-field::placeholder {
   color: #92400e !important;
 }
 
-.as400-terminal-root[data-theme="CIANO_ICE"] {
+.erp-terminal-root[data-theme="CIANO_ICE"] {
   background-color: #02060b !important;
   color: #38bdf8 !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#040a05\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#050d07\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#040a05\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#050d07\] {
   background-color: #050d17 !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#0c2612\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#14532d\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#0c2612\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .bg-\[\#14532d\] {
   background-color: #0c4a6e !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .border-\[\#166534\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .border-\[\#14532d\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .border-\[\#22c55e\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .border-\[\#4ade80\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .border-\[\#166534\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .border-\[\#14532d\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .border-\[\#22c55e\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .border-\[\#4ade80\] {
   border-color: #0284c7 !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#4ade80\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#22c55e\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#dcfce7\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#4ade80\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#22c55e\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#dcfce7\] {
   color: #38bdf8 !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#bbf7d0\],
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#f0fdf4\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#bbf7d0\],
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#f0fdf4\] {
   color: #e0f2fe !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .text-\[\#22d3ee\] {
+.erp-terminal-root[data-theme="CIANO_ICE"] .text-\[\#22d3ee\] {
   color: #67e8f9 !important;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .as400-field,
-.as400-terminal-root[data-theme="CIANO_ICE"] .as400-select {
+.erp-terminal-root[data-theme="CIANO_ICE"] .erp-field,
+.erp-terminal-root[data-theme="CIANO_ICE"] .erp-select {
   background-color: #081523;
   border-color: #0284c7;
   color: #e0f2fe;
 }
-.as400-terminal-root[data-theme="CIANO_ICE"] .as400-field::placeholder {
+.erp-terminal-root[data-theme="CIANO_ICE"] .erp-field::placeholder {
   color: #0369a1 !important;
 }
 
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] {
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] {
   background-color: #000000 !important;
   color: #ffffff !important;
 }
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#040a05\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#050d07\] {
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#040a05\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#050d07\] {
   background-color: #0a0a0a !important;
 }
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#0c2612\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#14532d\] {
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#0c2612\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .bg-\[\#14532d\] {
   background-color: #1a2e05 !important;
 }
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#166534\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#14532d\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#22c55e\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#4ade80\] {
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#166534\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#14532d\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#22c55e\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .border-\[\#4ade80\] {
   border-color: #a3e635 !important;
 }
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#4ade80\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#22c55e\],
-.as400-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#dcfce7\] {
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#4ade80\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#22c55e\],
+.erp-terminal-root[data-theme="ALTO_CONTRASTO"] .text-\[\#dcfce7\] {
   color: #bef264 !important;
 }
 
 /* Customization Engine: Terminal Density */
-.as400-terminal-root[data-density="COMPACT"] main {
+.erp-terminal-root[data-density="COMPACT"] main {
   padding: 0.65rem;
   font-size: 12px;
 }
-.as400-terminal-root[data-density="CONFORTEVOLE"] main {
+.erp-terminal-root[data-density="CONFORTEVOLE"] main {
   padding: 1.35rem;
   font-size: 14px;
 }

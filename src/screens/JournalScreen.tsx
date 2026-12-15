@@ -265,7 +265,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -278,7 +278,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               value={documentRef}
               onChange={(e) => setDocumentRef(e.target.value)}
               placeholder="FV-2026-240"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -291,7 +291,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Vendita componenti"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -312,7 +312,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                     setPartnerId('');
                     setCounterAccount(next === 'FATTURA_VENDITA' ? '4010' : '5010');
                   }}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   <option value="FATTURA_VENDITA">FATTURA VENDITA (IVA A DEBITO)</option>
                   <option value="FATTURA_ACQUISTO">FATTURA ACQUISTO (IVA A CREDITO)</option>
@@ -326,7 +326,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                   id="as-partner"
                   value={partnerId}
                   onChange={(e) => setPartnerId(e.target.value)}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   <option value="">-- SELEZIONARE SOGGETTO --</option>
                   {filteredPartners.map((p) => (
@@ -350,7 +350,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                   value={imponibileStr}
                   onChange={(e) => setImponibileStr(e.target.value)}
                   placeholder="1000.00"
-                  className="as400-field w-full text-right"
+                  className="erp-field w-full text-right"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -361,7 +361,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                   id="as-vat"
                   value={vatRate}
                   onChange={(e) => setVatRate(Number(e.target.value) as VatRate)}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   <option value={22}>22% ORDINARIA</option>
                   <option value={10}>10% RIDOTTA</option>
@@ -377,7 +377,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                   id="as-cnt"
                   value={counterAccount}
                   onChange={(e) => setCounterAccount(e.target.value)}
-                  className="as400-select w-full"
+                  className="erp-select w-full"
                 >
                   {state.accounts
                     .filter((a) =>
@@ -412,7 +412,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                     id="as-rc-nat"
                     value={rcNatura}
                     onChange={(e) => setRcNatura(e.target.value as ReverseChargeNatura)}
-                    className="as400-select text-xs w-full"
+                    className="erp-select text-xs w-full"
                   >
                     {REVERSE_CHARGE_CATALOG.map((c) => (
                       <option key={c.natura} value={c.natura}>
@@ -444,7 +444,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="as400-field text-xs"
+                      className="erp-field text-xs"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -455,7 +455,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                       id="as-pm"
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                      className="as400-select text-xs"
+                      className="erp-select text-xs"
                     >
                       <option value="BONIFICO_SEPA">BONIFICO SEPA</option>
                       <option value="RIBA">RI.BA.</option>
@@ -492,7 +492,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                 id="as-man-cau"
                 value={causalManual}
                 onChange={(e) => setCausalManual(e.target.value as JournalCausal)}
-                className="as400-select"
+                className="erp-select"
               >
                 <option value="PRIMA_NOTA">PRIMA NOTA GENERALE</option>
                 <option value="LIQUIDAZIONE_IVA">LIQUIDAZIONE IVA</option>
@@ -524,7 +524,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                             )
                           )
                         }
-                        className="as400-select w-full"
+                        className="erp-select w-full"
                       >
                         {state.accounts.map((a) => (
                           <option key={a.code} value={a.code}>
@@ -548,7 +548,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                             )
                           );
                         }}
-                        className="as400-field w-full text-right"
+                        className="erp-field w-full text-right"
                       />
                     </td>
                     <td className="py-1.5 px-2">
@@ -566,7 +566,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
                             )
                           );
                         }}
-                        className="as400-field w-full text-right"
+                        className="erp-field w-full text-right"
                       />
                     </td>
                     <td className="py-1.5 pl-2 text-right">
@@ -646,7 +646,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Doc, descrizione, conto..."
-              className="as400-field text-xs w-56"
+              className="erp-field text-xs w-56"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -657,7 +657,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
               id="pn-causal"
               value={causalFilter}
               onChange={(e) => setCausalFilter(e.target.value)}
-              className="as400-select text-xs"
+              className="erp-select text-xs"
             >
               <option value="TUTTE">TUTTE</option>
               {Object.entries(CAUSAL_SHORT).map(([k, lbl]) => (

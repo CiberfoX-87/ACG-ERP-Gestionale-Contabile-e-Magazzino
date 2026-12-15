@@ -169,7 +169,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
             type="date"
             value={paidDate}
             onChange={(e) => setPaidDate(e.target.value)}
-            className="as400-field"
+            className="erp-field"
           />
         </div>
 
@@ -220,7 +220,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               id="ns-dir"
               value={newDir}
               onChange={(e) => setNewDir(e.target.value as ScheduleDirection)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="PASSIVA">PAGAMENTO A FORNITORE</option>
               <option value="ATTIVA">INCASSO DA CLIENTE</option>
@@ -234,7 +234,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               id="ns-partner"
               value={newPartnerId}
               onChange={(e) => setNewPartnerId(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {state.partners.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -253,7 +253,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               value={newDocNum}
               onChange={(e) => setNewDocNum(e.target.value)}
               placeholder="FA-2026-140"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -267,7 +267,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               value={newAmount}
               onChange={(e) => setNewAmount(e.target.value)}
               placeholder="1220.00"
-              className="as400-field w-full text-right"
+              className="erp-field w-full text-right"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -279,7 +279,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               type="date"
               value={newIssueDate}
               onChange={(e) => setNewIssueDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -291,7 +291,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               type="date"
               value={newDueDate}
               onChange={(e) => setNewDueDate(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -302,7 +302,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               id="ns-meth"
               value={newMethod}
               onChange={(e) => setNewMethod(e.target.value as PaymentMethod)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {Object.entries(METHOD_SHORT).map(([k, lbl]) => (
                 <option key={k} value={k}>
@@ -319,7 +319,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               id="ns-bank"
               value={newBankId}
               onChange={(e) => setNewBankId(e.target.value)}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {(state.company.bankAccounts ?? [])
                 .filter((b) => b.active)
@@ -339,7 +339,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
               type="text"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
         </div>
@@ -431,14 +431,14 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cerca doc. o soggetto..."
             aria-label="Cerca nello scadenzario"
-            className="as400-field text-xs w-44 ml-2"
+            className="erp-field text-xs w-44 ml-2"
           />
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             aria-label="Filtra stato scadenza"
-            className="as400-select text-xs"
+            className="erp-select text-xs"
           >
             <option value="TUTTE">STATO: TUTTI</option>
             <option value="APERTE_TUTTE">DA SALDARE</option>

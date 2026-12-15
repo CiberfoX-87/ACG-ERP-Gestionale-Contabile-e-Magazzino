@@ -125,7 +125,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               id="fp-type"
               value={form.type}
               onChange={(e) => setForm({ ...form, type: e.target.value as PartnerType })}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               <option value="FORNITORE">FORNITORE</option>
               <option value="CLIENTE">CLIENTE</option>
@@ -142,7 +142,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.ragioneSociale}
               onChange={(e) => setForm({ ...form, ragioneSociale: e.target.value })}
               placeholder="Meccanica Lombarda S.r.l."
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -156,7 +156,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.partitaIva}
               onChange={(e) => setForm({ ...form, partitaIva: e.target.value })}
               placeholder="01234567897"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.codiceFiscale}
               onChange={(e) => setForm({ ...form, codiceFiscale: e.target.value })}
               placeholder="Uguale a P.IVA se società"
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
 
@@ -184,7 +184,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.codiceSdi}
               onChange={(e) => setForm({ ...form, codiceSdi: e.target.value })}
               placeholder="M5UXCR1"
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -197,7 +197,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.pec}
               onChange={(e) => setForm({ ...form, pec: e.target.value })}
               placeholder="amm@pec.azienda.it"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
 
@@ -211,7 +211,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.iban}
               onChange={(e) => setForm({ ...form, iban: e.target.value })}
               placeholder="IT60X0542811101000000123456"
-              className="as400-field w-full uppercase"
+              className="erp-field w-full uppercase"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               id="fp-terms"
               value={form.paymentTerms}
               onChange={(e) => setForm({ ...form, paymentTerms: e.target.value as PaymentTerms })}
-              className="as400-select w-full"
+              className="erp-select w-full"
             >
               {Object.entries(TERMS_SHORT).map(([k, lbl]) => (
                 <option key={k} value={k}>
@@ -242,7 +242,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.indirizzo}
               onChange={(e) => setForm({ ...form, indirizzo: e.target.value })}
               placeholder="Via Roma 10"
-              className="as400-field w-full"
+              className="erp-field w-full"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -255,7 +255,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.citta}
               onChange={(e) => setForm({ ...form, citta: e.target.value })}
               placeholder="Milano"
-              className="as400-field flex-1"
+              className="erp-field flex-1"
             />
             <input
               aria-label="Provincia"
@@ -264,7 +264,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
               value={form.provincia}
               onChange={(e) => setForm({ ...form, provincia: e.target.value })}
               placeholder="MI"
-              className="as400-field w-14 uppercase text-center"
+              className="erp-field w-14 uppercase text-center"
             />
           </div>
         </div>
@@ -332,7 +332,7 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cerca ragione sociale, P.IVA, SDI..."
             aria-label="Cerca fornitori e clienti"
-            className="as400-field text-xs w-56 ml-2"
+            className="erp-field text-xs w-56 ml-2"
           />
         </div>
 
