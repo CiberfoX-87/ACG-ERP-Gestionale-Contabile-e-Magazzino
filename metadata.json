@@ -1,0 +1,6 @@
+{
+  "name": "IBM i5/AS400 — Contabilità Generale e Magazzino",
+  "description": "Terminale Client/Server AS/400 (5250) per la gestione contabile italiana: Partita Doppia, Bilancio CEE, Liquidazione IVA, Magazzino OIC 13, Fornitori e Scadenzario.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,6 @@
+{
+  "_comment": "Copiare questo file in config/admin.config.json (se non già presente) e impostare 'adminPassword' (min. 6 caratteri) oppure una coppia 'adminPasswordHash' + 'salt' (scrypt 64 byte hex).",
+  "adminPassword": "",
+  "adminPasswordHash": "",
+  "salt": ""
+}

@@ -1,0 +1,94 @@
+mod error;
+mod gpg;
+mod repository;
+mod routes;
+
+use std::net::SocketAddr;
+
+use axum::http::HeaderValue;
+use sqlx::mysql::MySqlPoolOptions;
+use tower_http::cors::CorsLayer;
+use tower_http::trace::TraceLayer;
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+
+use crate::gpg::GpgCryptoService;
+use crate::repository::MariaDbRepository;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    dotenvy::dotenv().ok();
+
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "as400_server=info,tower_http=info".into()),
+        )
+        .with(tracing_subscriber::fmt::layer())
+        .init();
+
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("Variabile DATABASE_URL obbligatoria (es. mysql://user:pass@127.0.0.1:3306/as400_acg?ssl-mode=REQUIRED)");
+    let bind_addr: SocketAddr = std::env::var("SERVER_BIND_ADDR")
+        .unwrap_or_else(|_| "0.0.0.0:8443".into())
+        .parse()?;
+
+    let gpg_binary = std::env::var("GPG_BINARY").unwrap_or_else(|_| "gpg".into());
+    let gpg_homedir = std::env::var("GPG_HOMEDIR").unwrap_or_else(|_| "./gnupg-vault".into());
+    let gpg_recipient = std::env::var("GPG_RECIPIENT")
+        .expect("Variabile GPG_RECIPIENT obbligatoria (fingerprint o email chiave OpenPGP)");
+    let gpg_passphrase = std::env::var("GPG_PASSPHRASE").ok();
+    let hmac_secret = std::env::var("BLIND_INDEX_HMAC_KEY")
+        .expect("Variabile BLIND_INDEX_HMAC_KEY obbligatoria (chiave segreta random 64 hex)");
+    let pdl_token = std::env::var("AS400_PDL_TOKEN")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+
+    if pdl_token.is_none() {
+        tracing::warn!("ATTENZIONE: AS400_PDL_TOKEN non impostato — autenticazione Bearer PDL disabilitata!");
+    }
+
+    tracing::info!("Inizializzazione servizio GnuPG ({gpg_homedir})...");
+    let gpg = GpgCryptoService::new(
+        gpg_binary,
+        gpg_homedir,
+        gpg_recipient,
+        gpg_passphrase,
+        hmac_secret.as_bytes(),
+    );
+    gpg.health_check().await?;
+    tracing::info!("Chiave GPG verificata e attiva ({})", gpg.key_id());
+
+    tracing::info!("Connessione a MariaDB / MySQL...");
+    let pool = MySqlPoolOptions::new()
+        .max_connections(16)
+        .connect(&database_url)
+        .await?;
+
+    sqlx::migrate!("./migrations").run(&pool).await?;
+    tracing::info!("Migrazioni schema MariaDB applicate.");
+
+    let repo = MariaDbRepository::new(pool, gpg);
+    repo.bootstrap_if_empty().await?;
+    tracing::info!("Archivi MariaDB cifrati GPG pronti.");
+
+    let cors = match std::env::var("ALLOWED_ORIGINS") {
+        Ok(raw) if !raw.trim().is_empty() => {
+            let origins: Vec<HeaderValue> = raw
+                .split(',')
+                .filter_map(|o| HeaderValue::from_str(o.trim()).ok())
+                .collect();
+            CorsLayer::new().allow_origin(origins)
+        }
+        _ => CorsLayer::new(),
+    };
+
+    let app = routes::api_router(repo, pdl_token)
+        .layer(TraceLayer::new_for_http())
+        .layer(cors);
+
+    tracing::info!("[AS400-RUST-SERVER] In ascolto su http://{bind_addr}");
+    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
+    axum::serve(listener, app).await?;
+
+    Ok(())
+}

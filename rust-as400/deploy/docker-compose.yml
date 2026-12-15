@@ -1,0 +1,45 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: as400-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:-root_change_me}"
+      MARIADB_DATABASE: "as400_acg"
+      MARIADB_USER: "as400_srv"
+      MARIADB_PASSWORD: "${MARIADB_PASSWORD:-as400_secret_change_me}"
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  as400-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+    container_name: as400-rust-server
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "mysql://as400_srv:${MARIADB_PASSWORD:-as400_secret_change_me}@mariadb:3306/as400_acg"
+      SERVER_BIND_ADDR: "0.0.0.0:8443"
+      GPG_BINARY: "gpg"
+      GPG_HOMEDIR: "/var/lib/as400-server/gnupg"
+      GPG_RECIPIENT: "${GPG_RECIPIENT:-vault@officinerossi.it}"
+      GPG_PASSPHRASE: "${GPG_PASSPHRASE:-}"
+      BLIND_INDEX_HMAC_KEY: "${BLIND_INDEX_HMAC_KEY:-change_me_hmac_secret}"
+      RUST_LOG: "as400_server=info,tower_http=info"
+    ports:
+      - "8443:8443"
+    volumes:
+      - ../gnupg-vault:/var/lib/as400-server/gnupg
+
+volumes:
+  mariadb_data:
