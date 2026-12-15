@@ -10,12 +10,14 @@ import type {
   DdtLine,
   DocumentTipo,
   ElectronicInvoice,
+  ExternalSyncResult,
   InvoiceLine,
   JournalCausal,
   JournalEntry,
   JournalLine,
   MovementType,
   PaymentMethod,
+  PriceSkuUpdatePayload,
   ReverseChargeNatura,
   ScheduleDirection,
   ScheduleItem,
@@ -25,6 +27,7 @@ import type {
   WarehouseItem,
 } from '../src/types/accounting.ts';
 import { INITIAL_ACCOUNTING_STATE, REFERENCE_TODAY } from '../src/data/seedData.ts';
+import { AUTO_PARTS_SCENARIO_STATE } from '../src/data/autoPartsScenario.ts';
 import {
   applyStockMovementCMP,
   buildSettlementJournalEntry,
@@ -1694,5 +1697,181 @@ export class ErpDatabase {
     });
 
     return runner.commit(stat.size);
+  }
+
+  public loadAutoPartsScenario(): { state: AccountingState; message: string } {
+    const currentSystemName = this.state.customization?.systemName || 'ACG ERP SERVER';
+    const next = structuredClone(AUTO_PARTS_SCENARIO_STATE);
+    next.customization.systemName = currentSystemName;
+    this.state = next;
+    this.persist(this.state);
+    return {
+      state: this.state,
+      message:
+        'CPC9301: Scenario aziendale "Autoricambi Italia & Logistica Ricambi S.r.l." caricato su server (OEM, Barcode, DDT, SDI).',
+    };
+  }
+
+  public applyExternalPriceSkuUpdates(
+    updates: PriceSkuUpdatePayload[],
+    options?: { createIfMissing?: boolean }
+  ): { state: AccountingState; syncResult: ExternalSyncResult; message: string } {
+    if (!Array.isArray(updates) || updates.length === 0) {
+      throw new ErpServerError('CPF8320', 'Elenco aggiornamenti prezzi/articoli vuoto.');
+    }
+    if (updates.length > 5000) {
+      throw new ErpServerError('CPF8321', 'Massimo 5000 articoli per richiesta REST API.');
+    }
+
+    const createIfMissing = options?.createIfMissing !== false;
+    const nextItems = [...this.state.warehouseItems];
+    const indexBySku = new Map<string, number>();
+    const indexByBarcode = new Map<string, number>();
+    nextItems.forEach((item, idx) => {
+      indexBySku.set(item.sku.toUpperCase(), idx);
+      if (item.barcode) indexByBarcode.set(item.barcode.toUpperCase(), idx);
+    });
+
+    let updatedCount = 0;
+    let createdCount = 0;
+    let skippedCount = 0;
+    const errors: string[] = [];
+
+    for (let i = 0; i < updates.length; i++) {
+      const u = updates[i];
+      const rawSku = String(u?.sku ?? '').trim().toUpperCase();
+      const rawBarcodeInput = u?.barcode ? String(u.barcode).trim() : '';
+
+      if (!rawSku && !rawBarcodeInput) {
+        skippedCount++;
+        if (errors.length < 50) errors.push(`Riga ${i + 1}: SKU o barcode obbligatorio.`);
+        continue;
+      }
+
+      let cleanBarcode: string | undefined;
+      if (rawBarcodeInput) {
+        const check = validateBarcodeFormat(rawBarcodeInput);
+        if (!check.valid) {
+          skippedCount++;
+          if (errors.length < 50) errors.push(`SKU ${rawSku || rawBarcodeInput}: ${check.error}`);
+          continue;
+        }
+        cleanBarcode = check.normalized;
+      }
+
+      let foundIdx = rawSku ? indexBySku.get(rawSku) : undefined;
+      if (foundIdx === undefined && cleanBarcode) {
+        foundIdx = indexByBarcode.get(cleanBarcode.toUpperCase());
+      }
+
+      if (foundIdx !== undefined) {
+        const existing = nextItems[foundIdx];
+        const nextSelling =
+          u.sellingPrice !== undefined && Number.isFinite(Number(u.sellingPrice)) && Number(u.sellingPrice) >= 0
+            ? roundCurrency(Number(u.sellingPrice))
+            : existing.sellingPrice;
+        const nextAvgCost =
+          u.averageCost !== undefined && Number.isFinite(Number(u.averageCost)) && Number(u.averageCost) >= 0
+            ? roundCurrency(Number(u.averageCost))
+            : existing.averageCost;
+        const nextLastCost =
+          u.lastPurchaseCost !== undefined &&
+          Number.isFinite(Number(u.lastPurchaseCost)) &&
+          Number(u.lastPurchaseCost) >= 0
+            ? roundCurrency(Number(u.lastPurchaseCost))
+            : existing.lastPurchaseCost;
+
+        const targetSku = rawSku || existing.sku;
+        const nextBarcode = cleanBarcode ?? existing.barcode;
+
+        nextItems[foundIdx] = {
+          ...existing,
+          sku: targetSku,
+          barcode: nextBarcode,
+          name: u.name?.trim() ? u.name.trim() : existing.name,
+          category: u.category?.trim() ? u.category.trim() : existing.category,
+          sellingPrice: nextSelling,
+          averageCost: nextAvgCost,
+          lastPurchaseCost: nextLastCost,
+          vatRate:
+            u.vatRate === 22 || u.vatRate === 10 || u.vatRate === 4 || u.vatRate === 0
+              ? u.vatRate
+              : existing.vatRate,
+          oemCode: u.oemCode?.trim() ? u.oemCode.trim().toUpperCase() : existing.oemCode,
+          manufacturer: u.manufacturer?.trim() ? u.manufacturer.trim() : existing.manufacturer,
+          vehicleCompatibility: u.vehicleCompatibility?.trim()
+            ? u.vehicleCompatibility.trim()
+            : existing.vehicleCompatibility,
+        };
+        indexBySku.set(targetSku.toUpperCase(), foundIdx);
+        if (nextBarcode) indexByBarcode.set(nextBarcode.toUpperCase(), foundIdx);
+        updatedCount++;
+      } else if (createIfMissing && rawSku && u.name?.trim()) {
+        const sellingPrice = roundCurrency(Math.max(0, Number(u.sellingPrice ?? 0)));
+        const averageCost = roundCurrency(Math.max(0, Number(u.averageCost ?? u.lastPurchaseCost ?? 0)));
+        const lastPurchaseCost = roundCurrency(Math.max(0, Number(u.lastPurchaseCost ?? averageCost)));
+        const quantity = Math.max(0, Number(u.quantity ?? 0));
+        const minStock = Math.max(0, Number(u.minStock ?? 2));
+        const vatRate: VatRate =
+          u.vatRate === 22 || u.vatRate === 10 || u.vatRate === 4 || u.vatRate === 0
+            ? u.vatRate
+            : 22;
+
+        const created: WarehouseItem = {
+          id: `wh-ext-${Date.now()}-${i}`,
+          sku: rawSku,
+          barcode: cleanBarcode,
+          name: u.name.trim(),
+          category: u.category?.trim() || 'Ricambi Esterni REST',
+          unit:
+            u.unit === 'PZ' || u.unit === 'KG' || u.unit === 'LT' || u.unit === 'MT' || u.unit === 'CF'
+              ? u.unit
+              : 'PZ',
+          vatRate,
+          quantity: Number.isFinite(quantity) ? quantity : 0,
+          minStock: Number.isFinite(minStock) ? minStock : 2,
+          averageCost,
+          lastPurchaseCost,
+          sellingPrice,
+          oemCode: u.oemCode?.trim() ? u.oemCode.trim().toUpperCase() : undefined,
+          manufacturer: u.manufacturer?.trim() || undefined,
+          vehicleCompatibility: u.vehicleCompatibility?.trim() || undefined,
+        };
+        nextItems.unshift(created);
+        indexBySku.clear();
+        indexByBarcode.clear();
+        nextItems.forEach((item, idx) => {
+          indexBySku.set(item.sku.toUpperCase(), idx);
+          if (item.barcode) indexByBarcode.set(item.barcode.toUpperCase(), idx);
+        });
+        createdCount++;
+      } else {
+        skippedCount++;
+        if (errors.length < 50) {
+          errors.push(`SKU ${rawSku || cleanBarcode}: articolo non trovato (fornire name per creazione).`);
+        }
+      }
+    }
+
+    this.state = {
+      ...this.state,
+      warehouseItems: nextItems,
+    };
+    this.persist(this.state);
+
+    const syncResult: ExternalSyncResult = {
+      processed: updates.length,
+      updatedCount,
+      createdCount,
+      skippedCount,
+      errors,
+      syncedAt: new Date().toISOString(),
+    };
+
+    return {
+      state: this.state,
+      syncResult,
+      message: `CPC8320: Sincronizzazione REST API completata — ${updatedCount} aggiornati, ${createdCount} creati, ${skippedCount} saltati.`,
+    };
   }
 }

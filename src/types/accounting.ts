@@ -119,6 +119,9 @@ export interface WarehouseItem {
   sellingPrice: number;
   preferredSupplierId?: string;
   location?: string;
+  oemCode?: string;
+  manufacturer?: string;
+  vehicleCompatibility?: string;
 }
 
 export interface StockMovement {
@@ -305,3 +308,165 @@ export interface AccountingState {
   transportDocuments: TransportDocument[];
   customization: CustomizationProfile;
 }
+
+export type LogStream = 'APP' | 'SYS_ADMIN';
+export type LogSeverity = 'INFO' | 'WARN' | 'ERROR' | 'CRITICAL';
+
+export interface AuditLogEntry {
+  id: string;
+  sequence: number;
+  timestamp: string;
+  stream: LogStream;
+  severity: LogSeverity;
+  category: string;
+  code: string;
+  actor: string;
+  workstation: string;
+  sourceIp: string;
+  action: string;
+  outcome: 'SUCCESS' | 'DENIED' | 'ERROR';
+  details: string;
+  nis2Tag?: string;
+  prevHash: string;
+  entryHash: string;
+}
+
+export interface LogChainVerification {
+  valid: boolean;
+  checkedEntries: number;
+  brokenAtSequence?: number;
+  reason?: string;
+  verifiedAt: string;
+}
+
+export type MailAuthMode =
+  | 'SMTP_PLAIN'
+  | 'SMTP_STARTTLS'
+  | 'SMTP_SSL'
+  | 'OAUTH2_GOOGLE'
+  | 'OAUTH2_MICROSOFT'
+  | 'OAUTH2_CUSTOM';
+
+export interface MailConfigPublic {
+  enabled: boolean;
+  providerLabel: string;
+  authMode: MailAuthMode;
+  host: string;
+  port: number;
+  secure: boolean;
+  requireTls: boolean;
+  rejectUnauthorized: boolean;
+  fromName: string;
+  fromEmail: string;
+  username: string;
+  hasPassword: boolean;
+  oauthClientId: string;
+  oauthTenantId?: string;
+  oauthTokenUrl?: string;
+  oauthScope?: string;
+  hasOauthClientSecret: boolean;
+  hasOauthRefreshToken: boolean;
+  hasOauthAccessToken: boolean;
+  updatedAt?: string;
+  lastTestAt?: string;
+  lastTestStatus?: 'OK' | 'ERROR';
+  lastTestMessage?: string;
+}
+
+export interface MailDispatchRecord {
+  id: string;
+  sentAt: string;
+  to: string;
+  subject: string;
+  authMode: MailAuthMode;
+  status: 'SENT' | 'SIMULATED' | 'ERROR';
+  messageId?: string;
+  error?: string;
+}
+
+export interface ExternalApiKeySummary {
+  id: string;
+  label: string;
+  keyPrefix: string;
+  scopes: ('items:read' | 'items:write' | 'prices:write')[];
+  active: boolean;
+  createdAt: string;
+  lastUsedAt?: string;
+}
+
+export interface ExternalRestConnector {
+  id: string;
+  name: string;
+  endpointUrl: string;
+  method: 'GET' | 'POST';
+  authHeaderName: string;
+  hasApiKey: boolean;
+  skuField: string;
+  priceField: string;
+  costField?: string;
+  barcodeField?: string;
+  oemField?: string;
+  active: boolean;
+  lastSyncAt?: string;
+  lastSyncSummary?: string;
+}
+
+export interface PriceSkuUpdatePayload {
+  sku: string;
+  barcode?: string;
+  sellingPrice?: number;
+  averageCost?: number;
+  lastPurchaseCost?: number;
+  vatRate?: VatRate;
+  oemCode?: string;
+  manufacturer?: string;
+  vehicleCompatibility?: string;
+  name?: string;
+  category?: string;
+  unit?: WarehouseItem['unit'];
+  minStock?: number;
+  quantity?: number;
+}
+
+export interface ExternalSyncResult {
+  processed: number;
+  updatedCount: number;
+  createdCount: number;
+  skippedCount: number;
+  errors: string[];
+  syncedAt: string;
+}
+
+export type Nis2ControlStatus = 'CONFORME' | 'PARZIALE' | 'NON_CONFORME';
+
+export interface Nis2ControlItem {
+  id: string;
+  article: string;
+  domain: string;
+  title: string;
+  status: Nis2ControlStatus;
+  score: number;
+  maxScore: number;
+  evidence: string;
+  remediation?: string;
+}
+
+export interface Nis2AssessmentReport {
+  assessedAt: string;
+  systemName: string;
+  companyName: string;
+  overallScore: number;
+  maxScore: number;
+  percentage: number;
+  complianceLevel: 'CONFORME_NIS2' | 'ADEGUAMENTO_RICHIESTO' | 'CRITICO';
+  logChainValid: boolean;
+  checkedLogEntries: number;
+  controls: Nis2ControlItem[];
+  csirtReadiness: {
+    earlyWarning24h: boolean;
+    incidentNotification72h: boolean;
+    finalReport30d: boolean;
+    recentSecurityEvents24h: number;
+  };
+}
+

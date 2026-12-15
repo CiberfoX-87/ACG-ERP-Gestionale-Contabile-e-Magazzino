@@ -4,7 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { AdminAuthService } from './server/adminAuth.ts';
+import { AuditLogger } from './server/auditLogger.ts';
 import { ErpDatabase, ErpServerError } from './server/database.ts';
+import { ExternalApiService } from './server/externalApi.ts';
+import { MailService } from './server/mailService.ts';
+import { evaluateNis2Compliance } from './server/nis2Compliance.ts';
 import { CSV_MAX_FILE_BYTES } from './src/utils/csvEngine.ts';
 
 const PORT = 3000;
@@ -48,6 +52,24 @@ async function startServer() {
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
     next();
   });
+
+  if (!fs.existsSync(CSV_UPLOAD_DIR)) {
+    fs.mkdirSync(CSV_UPLOAD_DIR, { recursive: true });
+  }
+
+  const db = new ErpDatabase();
+  const adminAuth = new AdminAuthService();
+  const auditLogger = new AuditLogger();
+  const mailService = new MailService();
+  const externalApi = new ExternalApiService();
+  const pendingUploads = new Map<string, PendingCsvUpload>();
+
+  const actorIp = (req: express.Request): string =>
+    (typeof req.headers['x-forwarded-for'] === 'string'
+      ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+      : undefined) ||
+    req.ip ||
+    'local';
 
   // Prevent Vite dev middleware or static servers from exposing sensitive config, source, or data files
   app.use((req, res, next) => {
@@ -93,6 +115,18 @@ async function startServer() {
       );
 
     if (isBlocked) {
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'SICUREZZA_RETE',
+        code: 'CPF9109',
+        actor: 'HTTP_CLIENT',
+        workstation: 'WEB-GATEWAY',
+        sourceIp: actorIp(req),
+        action: 'Tentativo accesso a percorso riservato/traversal bloccato',
+        outcome: 'DENIED',
+        details: `Percorso bloccato: ${normalizedPath}`,
+        nis2Tag: 'ART21-VUL',
+      });
       res.status(403).json({
         ok: false,
         code: 'CPF9109',
@@ -100,16 +134,24 @@ async function startServer() {
       });
       return;
     }
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     next();
   });
 
-  if (!fs.existsSync(CSV_UPLOAD_DIR)) {
-    fs.mkdirSync(CSV_UPLOAD_DIR, { recursive: true });
-  }
-
-  const db = new ErpDatabase();
-  const adminAuth = new AdminAuthService();
-  const pendingUploads = new Map<string, PendingCsvUpload>();
+  auditLogger.logSysAdmin({
+    severity: 'INFO',
+    category: 'SISTEMA',
+    code: 'CPC0001',
+    actor: 'KERNEL_SERVER',
+    workstation: db.getState().customization?.workstationId || 'PDL-0001',
+    sourceIp: '127.0.0.1',
+    action: 'Avvio server gestionale ACG ERP',
+    outcome: 'SUCCESS',
+    details: `Servizio avviato su porta ${PORT}; log applicativo/admin e verifica NIS2 attivi.`,
+    nis2Tag: 'ART21-BOOT',
+  });
 
   const cleanupStaleUploads = () => {
     const cutoff = Date.now() - UPLOAD_TTL_MS;
@@ -165,6 +207,18 @@ async function startServer() {
     try {
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const result = adminAuth.claimInitialPassword(password);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'SICUREZZA_ADMIN',
+        code: 'CPC9101',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Configurazione iniziale password amministratore',
+        outcome: 'SUCCESS',
+        details: 'Credenziale amministratore iniziale registrata tramite hashing scrypt.',
+        nis2Tag: 'ART21-ACC',
+      });
       res.status(201).json({
         ok: true,
         token: result.token,
@@ -175,6 +229,18 @@ async function startServer() {
         message: result.message,
       });
     } catch (err) {
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'SICUREZZA_ADMIN',
+        code: err instanceof ErpServerError ? err.code : 'CPF9101',
+        actor: 'ANONIMO',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Tentativo claim password admin rifiutato',
+        outcome: 'DENIED',
+        details: err instanceof Error ? err.message : 'Claim password non valido.',
+        nis2Tag: 'ART21-ACC',
+      });
       handleRouteError(err, res);
     }
   });
@@ -183,6 +249,18 @@ async function startServer() {
     try {
       const password = typeof req.body?.password === 'string' ? req.body.password : '';
       const result = adminAuth.login(password);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'SICUREZZA_ADMIN',
+        code: 'CPC9102',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Autenticazione amministratore di sistema',
+        outcome: 'SUCCESS',
+        details: `Login amministratore completato (modalità ${result.status.mode}).`,
+        nis2Tag: 'ART21-ACC',
+      });
       res.json({
         ok: true,
         token: result.token,
@@ -192,6 +270,19 @@ async function startServer() {
         message: result.message,
       });
     } catch (err) {
+      const code = err instanceof ErpServerError ? err.code : 'CPF9102';
+      auditLogger.logSysAdmin({
+        severity: code === 'CPF9108' ? 'CRITICAL' : 'WARN',
+        category: 'SICUREZZA_ADMIN',
+        code,
+        actor: 'ANONIMO',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Tentativo accesso amministratore fallito',
+        outcome: 'DENIED',
+        details: err instanceof Error ? err.message : 'Password non valida.',
+        nis2Tag: code === 'CPF9108' ? 'ART23-BRUTEFORCE' : 'ART21-ACC',
+      });
       handleRouteError(err, res);
     }
   });
@@ -199,6 +290,18 @@ async function startServer() {
   app.post('/api/admin/change-password', (req, res) => {
     try {
       if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        auditLogger.logSysAdmin({
+          severity: 'WARN',
+          category: 'SICUREZZA_ADMIN',
+          code: 'CPF9102',
+          actor: 'NON_AUTENTICATO',
+          workstation: sessionMeta().workstation,
+          sourceIp: actorIp(req),
+          action: 'Cambio password senza token valido',
+          outcome: 'DENIED',
+          details: 'Richiesta cambio password rifiutata per token assente o scaduto.',
+          nis2Tag: 'ART21-ACC',
+        });
         res.status(401).json({
           ok: false,
           code: 'CPF9102',
@@ -210,6 +313,18 @@ async function startServer() {
         typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
       const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
       const result = adminAuth.changePassword(currentPassword, newPassword);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'SICUREZZA_ADMIN',
+        code: 'CPC9103',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento password amministratore',
+        outcome: 'SUCCESS',
+        details: 'Password amministratore ruotata con successo.',
+        nis2Tag: 'ART21-ACC',
+      });
       res.json({
         ok: true,
         token: result.token,
@@ -226,6 +341,18 @@ async function startServer() {
   app.put('/api/admin/system-name', (req, res) => {
     try {
       if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        auditLogger.logSysAdmin({
+          severity: 'WARN',
+          category: 'CONFIG_SISTEMA',
+          code: 'CPF9102',
+          actor: 'NON_AUTENTICATO',
+          workstation: sessionMeta().workstation,
+          sourceIp: actorIp(req),
+          action: 'Modifica nome sistema negata',
+          outcome: 'DENIED',
+          details: 'Tentativo di modifica systemName senza autorizzazione admin.',
+          nis2Tag: 'ART21-GOV',
+        });
         res.status(401).json({
           ok: false,
           code: 'CPF9102',
@@ -235,6 +362,18 @@ async function startServer() {
       }
       const systemName = typeof req.body?.systemName === 'string' ? req.body.systemName : '';
       const result = db.updateSystemName(systemName);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'CONFIG_SISTEMA',
+        code: 'CPC9110',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Cambio denominazione sistema',
+        outcome: 'SUCCESS',
+        details: result.message,
+        nis2Tag: 'ART21-GOV',
+      });
       res.json({
         ok: true,
         adminStatus: adminAuth.getStatus(),
@@ -249,6 +388,17 @@ async function startServer() {
   app.post('/api/journal', (req, res) => {
     try {
       const result = db.postJournalEntry(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'CONTABILITA',
+        code: 'CPC1201',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Registrazione Prima Nota',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -258,6 +408,17 @@ async function startServer() {
   app.post('/api/warehouse/items', (req, res) => {
     try {
       const result = db.addWarehouseItem(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'MAGAZZINO',
+        code: 'CPC5002',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Nuovo articolo magazzino',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -267,6 +428,17 @@ async function startServer() {
   app.post('/api/warehouse/movements', (req, res) => {
     try {
       const result = db.registerStockMovement(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'MAGAZZINO',
+        code: 'CPC5101',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Movimento carico/scarico magazzino',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -276,6 +448,17 @@ async function startServer() {
   app.post('/api/partners', (req, res) => {
     try {
       const result = db.upsertPartner(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'ANAGRAFICHE',
+        code: 'CPC3201',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Inserimento cliente/fornitore',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -285,6 +468,17 @@ async function startServer() {
   app.put('/api/partners/:id', (req, res) => {
     try {
       const result = db.upsertPartner(req.body, req.params.id);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'ANAGRAFICHE',
+        code: 'CPC3202',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento cliente/fornitore',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -294,6 +488,17 @@ async function startServer() {
   app.post('/api/schedule', (req, res) => {
     try {
       const result = db.addScheduleItem(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'SCADENZARIO',
+        code: 'CPC6201',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Inserimento scadenza',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -304,6 +509,17 @@ async function startServer() {
     try {
       const paidDate = typeof req.body?.paidDate === 'string' ? req.body.paidDate : '';
       const result = db.settleScheduleItem(req.params.id, paidDate);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'SCADENZARIO',
+        code: 'CPC6205',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Saldo incasso/pagamento partita',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -313,6 +529,17 @@ async function startServer() {
   app.post('/api/invoices', (req, res) => {
     try {
       const result = db.createInvoice(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'FATTURE_SDI',
+        code: 'CPC7201',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Emissione documento/fattura SDI',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -322,6 +549,17 @@ async function startServer() {
   app.post('/api/invoices/:id/send-sdi', (req, res) => {
     try {
       const result = db.sendInvoiceToSdi(req.params.id);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'FATTURE_SDI',
+        code: 'CPC7205',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Trasmissione fattura al Sistema di Interscambio (SDI)',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -333,6 +571,17 @@ async function startServer() {
       const status = req.body?.status;
       const note = typeof req.body?.note === 'string' ? req.body.note : undefined;
       const result = db.updateSdiOutcome(req.params.id, status, note);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'FATTURE_SDI',
+        code: 'CPC7206',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento esito notifica SDI',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -342,6 +591,17 @@ async function startServer() {
   app.post('/api/ddt', (req, res) => {
     try {
       const result = db.createDdt(req.body);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'DDT',
+        code: 'CPC7401',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Emissione Documento di Trasporto (DDT)',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -351,6 +611,17 @@ async function startServer() {
   app.post('/api/ddt/:id/to-invoice', (req, res) => {
     try {
       const result = db.convertDdtToInvoice(req.params.id);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'DDT',
+        code: 'CPC7405',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Conversione DDT in Fattura SDI',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -360,6 +631,17 @@ async function startServer() {
   app.put('/api/customization', (req, res) => {
     try {
       const result = db.updateCustomization(req.body ?? {});
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'PERSONALIZZAZIONE',
+        code: 'CPC7601',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento profilo terminale / PDF / prefissi',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -507,9 +789,21 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post('/api/system/reset', (_req, res) => {
+  app.post('/api/system/reset', (req, res) => {
     const state = db.resetToSeed();
     const session = sessionMeta();
+    auditLogger.logSysAdmin({
+      severity: 'WARN',
+      category: 'SISTEMA',
+      code: 'CPC0999',
+      actor: session.user,
+      workstation: session.workstation,
+      sourceIp: actorIp(req),
+      action: 'Ripristino archivi ai dati iniziali',
+      outcome: 'SUCCESS',
+      details: 'Database ripristinato ai saldi iniziali di fabbrica.',
+      nis2Tag: 'ART21-BCP',
+    });
     res.json({
       ok: true,
       session,
@@ -517,6 +811,600 @@ async function startServer() {
       state,
       message: 'CPC0999: Archivi server ripristinati ai saldi iniziali.',
     });
+  });
+
+  // =========================================================================
+  // LOG APPLICATIVI & LOG AMMINISTRATORI DI SISTEMA (NIS2 Tamper-Evident)
+  // =========================================================================
+  app.get('/api/logs', (req, res) => {
+    const reqStream = typeof req.query.stream === 'string' ? req.query.stream.toUpperCase() : 'APP';
+    const isAdmin = adminAuth.verifyBearerToken(req.headers.authorization);
+
+    if ((reqStream === 'SYS_ADMIN' || reqStream === 'ALL') && !isAdmin) {
+      res.status(401).json({
+        ok: false,
+        code: 'CPF9102',
+        error: 'CPF9102: Autenticazione amministratore richiesta per consultare i log di sistema.',
+      });
+      return;
+    }
+
+    const stream = reqStream === 'SYS_ADMIN' || reqStream === 'ALL' ? reqStream : 'APP';
+    const severity = typeof req.query.severity === 'string' ? req.query.severity.toUpperCase() : 'ALL';
+    const category = typeof req.query.category === 'string' ? req.query.category : 'TUTTE';
+    const search = typeof req.query.search === 'string' ? req.query.search : '';
+    const limit = Number(req.query.limit ?? 200);
+
+    const entries = auditLogger.query({
+      stream: stream as 'APP' | 'SYS_ADMIN' | 'ALL',
+      severity: (['INFO', 'WARN', 'ERROR', 'CRITICAL'].includes(severity) ? severity : 'ALL') as
+        | 'INFO'
+        | 'WARN'
+        | 'ERROR'
+        | 'CRITICAL'
+        | 'ALL',
+      category,
+      search,
+      limit: Number.isFinite(limit) ? limit : 200,
+    });
+
+    res.json({
+      ok: true,
+      entries,
+      verification: auditLogger.verifyChain(),
+      adminAuthorized: isAdmin,
+    });
+  });
+
+  app.get('/api/logs/verify', (_req, res) => {
+    res.json({
+      ok: true,
+      verification: auditLogger.verifyChain(),
+    });
+  });
+
+  app.get('/api/logs/export', (req, res) => {
+    const reqStream = typeof req.query.stream === 'string' ? req.query.stream.toUpperCase() : 'APP';
+    const isAdmin = adminAuth.verifyBearerToken(req.headers.authorization);
+    if ((reqStream === 'SYS_ADMIN' || reqStream === 'ALL') && !isAdmin) {
+      res.status(401).json({
+        ok: false,
+        code: 'CPF9102',
+        error: 'CPF9102: Autenticazione amministratore richiesta per esportare i log di sistema.',
+      });
+      return;
+    }
+    const entries = auditLogger.query({
+      stream: (reqStream === 'SYS_ADMIN' || reqStream === 'ALL' ? reqStream : 'APP') as
+        | 'APP'
+        | 'SYS_ADMIN'
+        | 'ALL',
+      limit: 1500,
+    });
+    auditLogger.logSysAdmin({
+      severity: 'INFO',
+      category: 'AUDIT_EXPORT',
+      code: 'CPC8102',
+      actor: isAdmin ? 'ACG_ADMIN' : sessionMeta().user,
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: `Export archivio log (${reqStream})`,
+      outcome: 'SUCCESS',
+      details: `Esportati ${entries.length} record con prova integrità SHA-256.`,
+      nis2Tag: 'ART21-LOG',
+    });
+    res.json({
+      ok: true,
+      exportedAt: new Date().toISOString(),
+      stream: reqStream,
+      verification: auditLogger.verifyChain(),
+      entries,
+    });
+  });
+
+  // =========================================================================
+  // COMUNICAZIONI EMAIL (SMTP PLAIN / STARTTLS / SSL + OAUTH2 XOAUTH2)
+  // =========================================================================
+  app.get('/api/mail/config', (_req, res) => {
+    res.json({
+      ok: true,
+      config: mailService.getPublicConfig(),
+      dispatches: mailService.getDispatches(),
+    });
+  });
+
+  app.put('/api/mail/config', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Sbloccare la sessione amministratore per configurare SMTP / OAuth2.',
+        });
+        return;
+      }
+      const config = mailService.updateConfig(req.body ?? {});
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'MAIL_CONFIG',
+        code: 'CPC8200',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Aggiornamento canale email (${config.authMode})`,
+        outcome: 'SUCCESS',
+        details: `Host=${config.host}:${config.port}, Enabled=${config.enabled}, TLS=${config.requireTls || config.secure}`,
+        nis2Tag: 'ART21-CRYPTO',
+      });
+      res.json({
+        ok: true,
+        config,
+        dispatches: mailService.getDispatches(),
+        message: `CPC8200: Configurazione email (${config.authMode}) salvata su server.`,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/mail/test', async (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore richiesta per testare la connessione SMTP/OAuth2.',
+        });
+        return;
+      }
+      const result = await mailService.testConnection();
+      auditLogger.logSysAdmin({
+        severity: result.ok ? 'INFO' : 'WARN',
+        category: 'MAIL_TEST',
+        code: result.ok ? 'CPC8201' : 'CPF8211',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Test handshake SMTP / OAuth2',
+        outcome: result.ok ? 'SUCCESS' : 'ERROR',
+        details: result.message,
+        nis2Tag: 'ART21-CRYPTO',
+      });
+      res.status(result.ok ? 200 : 502).json({
+        ok: result.ok,
+        config: result.config,
+        dispatches: mailService.getDispatches(),
+        message: result.message,
+        error: result.ok ? undefined : result.message,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/mail/send', async (req, res) => {
+    try {
+      const result = await mailService.sendMail({
+        to: String(req.body?.to ?? ''),
+        subject: String(req.body?.subject ?? ''),
+        textBody: String(req.body?.textBody ?? ''),
+        simulateIfDisabled: req.body?.simulateIfDisabled !== false,
+      });
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'EMAIL_OUTBOX',
+        code: 'CPC8202',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Invio comunicazione mail (${result.record.status})`,
+        outcome: 'SUCCESS',
+        details: `Destinatario=${result.record.to} | Oggetto=${result.record.subject}`,
+      });
+      res.status(201).json({
+        ok: true,
+        record: result.record,
+        dispatches: mailService.getDispatches(),
+        message: result.message,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  // =========================================================================
+  // REST API ESTERNA PREZZI & CODICI ARTICOLI (INBOUND API + OUTBOUND SYNC)
+  // =========================================================================
+  const extractExtKey = (req: express.Request): string | undefined => {
+    const headerKey = req.headers['x-api-key'];
+    if (typeof headerKey === 'string' && headerKey.trim()) return headerKey.trim();
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string' && auth.startsWith('Bearer ')) {
+      return auth.slice('Bearer '.length).trim();
+    }
+    return undefined;
+  };
+
+  app.get('/api/external/v1/items', (req, res) => {
+    const key = externalApi.verifyApiKey(extractExtKey(req), 'items:read');
+    if (!key) {
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'EXTERNAL_API',
+        code: 'CPF8311',
+        actor: 'API_ESTERNA',
+        workstation: 'REST-EXT',
+        sourceIp: actorIp(req),
+        action: 'GET /api/external/v1/items non autorizzata',
+        outcome: 'DENIED',
+        details: 'Chiave API esterna mancante, revocata o priva di scope items:read.',
+        nis2Tag: 'ART21-SUP',
+      });
+      res.status(401).json({
+        ok: false,
+        code: 'CPF8311',
+        error: 'CPF8311: Chiave API esterna (X-API-Key) mancante, revocata o non autorizzata.',
+      });
+      return;
+    }
+    const items = db.getState().warehouseItems.map((w) => ({
+      sku: w.sku,
+      barcode: w.barcode ?? null,
+      oemCode: w.oemCode ?? null,
+      manufacturer: w.manufacturer ?? null,
+      vehicleCompatibility: w.vehicleCompatibility ?? null,
+      name: w.name,
+      category: w.category,
+      unit: w.unit,
+      vatRate: w.vatRate,
+      quantity: w.quantity,
+      sellingPrice: w.sellingPrice,
+      averageCost: w.averageCost,
+      lastPurchaseCost: w.lastPurchaseCost,
+    }));
+    res.json({ ok: true, keyLabel: key.label, count: items.length, items });
+  });
+
+  app.post('/api/external/v1/prices', (req, res) => {
+    try {
+      const key = externalApi.verifyApiKey(extractExtKey(req), 'prices:write');
+      if (!key) {
+        auditLogger.logSysAdmin({
+          severity: 'WARN',
+          category: 'EXTERNAL_API',
+          code: 'CPF8311',
+          actor: 'API_ESTERNA',
+          workstation: 'REST-EXT',
+          sourceIp: actorIp(req),
+          action: 'POST /api/external/v1/prices non autorizzata',
+          outcome: 'DENIED',
+          details: 'Chiave API esterna mancante o priva di scope prices:write.',
+          nis2Tag: 'ART21-SUP',
+        });
+        res.status(401).json({
+          ok: false,
+          code: 'CPF8311',
+          error: 'CPF8311: Chiave API esterna priva di scope prices:write.',
+        });
+        return;
+      }
+      const updates = Array.isArray(req.body?.items)
+        ? req.body.items
+        : Array.isArray(req.body?.updates)
+        ? req.body.updates
+        : [];
+      const result = db.applyExternalPriceSkuUpdates(updates, { createIfMissing: false });
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'REST_SYNC_PREZZI',
+        code: 'CPC8320',
+        actor: `API:${key.label}`,
+        workstation: 'REST-EXT',
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento listino prezzi via REST API esterna',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
+      res.json({ ok: true, syncResult: result.syncResult, message: result.message });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.put('/api/external/v1/items', (req, res) => {
+    try {
+      const key = externalApi.verifyApiKey(extractExtKey(req), 'items:write');
+      if (!key) {
+        auditLogger.logSysAdmin({
+          severity: 'WARN',
+          category: 'EXTERNAL_API',
+          code: 'CPF8311',
+          actor: 'API_ESTERNA',
+          workstation: 'REST-EXT',
+          sourceIp: actorIp(req),
+          action: 'PUT /api/external/v1/items non autorizzata',
+          outcome: 'DENIED',
+          details: 'Chiave API esterna mancante o priva di scope items:write.',
+          nis2Tag: 'ART21-SUP',
+        });
+        res.status(401).json({
+          ok: false,
+          code: 'CPF8311',
+          error: 'CPF8311: Chiave API esterna priva di scope items:write.',
+        });
+        return;
+      }
+      const updates = Array.isArray(req.body?.items)
+        ? req.body.items
+        : Array.isArray(req.body?.updates)
+        ? req.body.updates
+        : [];
+      const result = db.applyExternalPriceSkuUpdates(updates, {
+        createIfMissing: req.body?.createIfMissing !== false,
+      });
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'REST_SYNC_ARTICOLI',
+        code: 'CPC8320',
+        actor: `API:${key.label}`,
+        workstation: 'REST-EXT',
+        sourceIp: actorIp(req),
+        action: 'Sincronizzazione codici e prezzi articoli via REST API esterna',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
+      res.json({ ok: true, syncResult: result.syncResult, message: result.message });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.get('/api/external/connectors', (_req, res) => {
+    res.json({
+      ok: true,
+      keys: externalApi.listKeys(),
+      connectors: externalApi.listConnectors(),
+    });
+  });
+
+  app.post('/api/external/keys', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore richiesta per emettere chiavi REST API.',
+        });
+        return;
+      }
+      const label = String(req.body?.label ?? '');
+      const scopes = Array.isArray(req.body?.scopes) ? req.body.scopes : ['items:read', 'prices:write'];
+      const created = externalApi.createApiKey(label, scopes);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'EXTERNAL_API',
+        code: 'CPC8301',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Emissione chiave REST API "${created.keySummary.label}"`,
+        outcome: 'SUCCESS',
+        details: `Prefisso=${created.keySummary.keyPrefix}, Scopes=${created.keySummary.scopes.join(',')}`,
+        nis2Tag: 'ART21-SUP',
+      });
+      res.status(201).json({
+        ok: true,
+        keySummary: created.keySummary,
+        plainTextKey: created.plainTextKey,
+        keys: externalApi.listKeys(),
+        message: `CPC8301: Chiave REST "${created.keySummary.label}" generata. Copiarla ora: non sarà più visibile in chiaro.`,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.delete('/api/external/keys/:id', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore richiesta per revocare chiavi REST API.',
+        });
+        return;
+      }
+      const keys = externalApi.revokeApiKey(req.params.id);
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'EXTERNAL_API',
+        code: 'CPC8302',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Revoca chiave REST API (${req.params.id})`,
+        outcome: 'SUCCESS',
+        details: 'Chiave API disattivata immediatamente.',
+        nis2Tag: 'ART21-SUP',
+      });
+      res.json({ ok: true, keys, message: 'CPC8302: Chiave REST API revocata.' });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/external/connectors', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore richiesta per configurare connettori REST.',
+        });
+        return;
+      }
+      const connectors = externalApi.upsertConnector(req.body ?? {});
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'EXTERNAL_API',
+        code: 'CPC8303',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Salvataggio connettore REST esterno',
+        outcome: 'SUCCESS',
+        details: `Connettore configurato: ${String(req.body?.name ?? '')}`,
+        nis2Tag: 'ART21-SUP',
+      });
+      res.status(201).json({
+        ok: true,
+        connectors,
+        message: 'CPC8303: Connettore REST esterno salvato su server.',
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/external/connectors/:id/sync', async (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore richiesta per eseguire pull da connettori remoti.',
+        });
+        return;
+      }
+      const pulled = await externalApi.pullFromConnector(req.params.id);
+      const applied = db.applyExternalPriceSkuUpdates(pulled.items, { createIfMissing: true });
+      const connectors = externalApi.recordConnectorRun(req.params.id, applied.message);
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'REST_SYNC_ARTICOLI',
+        code: 'CPC8320',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Sincronizzazione pull da "${pulled.connectorName}"`,
+        outcome: 'SUCCESS',
+        details: applied.message,
+      });
+      res.json({
+        ok: true,
+        session: sessionMeta(),
+        connectors,
+        ...applied,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/external/sync-manual', (req, res) => {
+    try {
+      const updates = Array.isArray(req.body?.updates) ? req.body.updates : [];
+      const createIfMissing = req.body?.createIfMissing !== false;
+      const result = db.applyExternalPriceSkuUpdates(updates, { createIfMissing });
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'REST_SYNC_PREZZI',
+        code: 'CPC8320',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento massivo codici/prezzi da feed REST JSON',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
+      res.json({ ok: true, session: sessionMeta(), ...result });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  // =========================================================================
+  // SIMULAZIONE AZIENDA RICAMBI AUTO & VERIFICA COMPATIBILITÀ NIS2
+  // =========================================================================
+  app.post('/api/simulation/autoparts', (req, res) => {
+    try {
+      const result = db.loadAutoPartsScenario();
+      const session = sessionMeta();
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'SIMULAZIONE_ERP',
+        code: 'CPC9301',
+        actor: session.user,
+        workstation: session.workstation,
+        sourceIp: actorIp(req),
+        action: 'Caricamento simulazione azienda Autoricambi Auto',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
+      res.json({
+        ok: true,
+        session,
+        adminStatus: adminAuth.getStatus(),
+        ...result,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.get('/api/nis2/report', (req, res) => {
+    const report = evaluateNis2Compliance({
+      state: db.getState(),
+      adminAuth,
+      auditLogger,
+      mailService,
+      externalApi,
+    });
+    auditLogger.logSysAdmin({
+      severity: 'INFO',
+      category: 'VERIFICA_NIS2',
+      code: 'CPC9401',
+      actor: adminAuth.verifyBearerToken(req.headers.authorization)
+        ? 'ACG_ADMIN'
+        : sessionMeta().user,
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: 'Esecuzione audit compatibilità NIS2',
+      outcome: 'SUCCESS',
+      details: `Punteggio=${report.overallScore}/${report.maxScore} (${report.percentage}% - ${report.complianceLevel})`,
+      nis2Tag: 'ART21-AUDIT',
+    });
+    res.json({ ok: true, report });
+  });
+
+  app.get('/api/backup/snapshot', (req, res) => {
+    if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+      res.status(401).json({
+        ok: false,
+        code: 'CPF9102',
+        error: 'CPF9102: Autenticazione amministratore richiesta per scaricare lo snapshot archivi.',
+      });
+      return;
+    }
+    const snapshot = {
+      exportedAt: new Date().toISOString(),
+      systemName: db.getState().customization.systemName,
+      state: db.getState(),
+      logVerification: auditLogger.verifyChain(),
+    };
+    auditLogger.logSysAdmin({
+      severity: 'INFO',
+      category: 'BACKUP_NIS2',
+      code: 'CPC9402',
+      actor: 'ACG_ADMIN',
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: 'Esportazione snapshot continuità operativa (NIS2 Art. 21.2.c)',
+      outcome: 'SUCCESS',
+      details: 'Snapshot completo archivi esportato.',
+      nis2Tag: 'ART21-BCP',
+    });
+    res.json({ ok: true, snapshot });
   });
 
   // Frontend Serving (Vite middleware in dev, dist/ static in production)

@@ -1,18 +1,30 @@
 import { useState, useEffect, useCallback } from 'react';
 import type {
   AccountingState,
+  AuditLogEntry,
   BusinessPartner,
   CompanyProfile,
   CustomizationProfile,
   DdtLine,
   DocumentTipo,
+  ExternalApiKeySummary,
+  ExternalRestConnector,
+  ExternalSyncResult,
   InvoiceLine,
   JournalCausal,
   JournalLine,
+  LogChainVerification,
+  LogSeverity,
+  LogStream,
+  MailConfigPublic,
+  MailDispatchRecord,
   MovementType,
+  Nis2AssessmentReport,
   PaymentMethod,
+  PriceSkuUpdatePayload,
   ReverseChargeNatura,
   ScheduleDirection,
+  ScheduleItem,
   SdiStatus,
   VatRate,
   WarehouseItem,
@@ -513,6 +525,294 @@ export function useErpClient() {
     [executePost]
   );
 
+  // Audit & SysAdmin logs
+  const fetchAuditLogs = useCallback(
+    async (params: {
+      stream: LogStream | 'ALL';
+      severity?: LogSeverity | 'ALL';
+      search?: string;
+    }): Promise<{
+      ok: boolean;
+      entries?: AuditLogEntry[];
+      verification?: LogChainVerification;
+      error?: string;
+    }> => {
+      const qs = new URLSearchParams();
+      qs.set('stream', params.stream);
+      if (params.severity) qs.set('severity', params.severity);
+      if (params.search) qs.set('search', params.search);
+      const res = await fetch(`/api/logs?${qs.toString()}`, {
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        if (res.status === 401 && params.stream !== 'APP') {
+          return { ok: false, error: data.error };
+        }
+        return { ok: false, error: data.error ?? 'Errore caricamento log.' };
+      }
+      return { ok: true, entries: data.entries, verification: data.verification };
+    },
+    [adminToken]
+  );
+
+  // Mail SMTP & OAuth2
+  const fetchMailState = useCallback(async (): Promise<{
+    ok: boolean;
+    config?: MailConfigPublic;
+    dispatches?: MailDispatchRecord[];
+    error?: string;
+  }> => {
+    const res = await fetch('/api/mail/config');
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, config: data.config, dispatches: data.dispatches };
+  }, []);
+
+  const saveMailConfig = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Sbloccare prima la sessione amministratore.' };
+      }
+      const res = await fetch('/api/mail/config', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        if (res.status === 401) setAdminToken(null);
+        setMessage({ type: 'error', text: data.error ?? 'Errore salvataggio mail.' });
+        return { ok: false, error: data.error };
+      }
+      setMessage({ type: 'ok', text: data.message });
+      return { ok: true, config: data.config as MailConfigPublic };
+    },
+    [adminToken]
+  );
+
+  const testMailConnection = useCallback(async () => {
+    if (!adminToken) {
+      return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta per il test mail.' };
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/mail/test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = await res.json();
+      setMessage({ type: data.ok ? 'ok' : 'error', text: data.message ?? data.error });
+      return { ok: Boolean(data.ok), config: data.config as MailConfigPublic | undefined, error: data.error };
+    } finally {
+      setBusy(false);
+    }
+  }, [adminToken]);
+
+  const sendMailMessage = useCallback(
+    async (payload: { to: string; subject: string; textBody: string; simulateIfDisabled?: boolean }) => {
+      setBusy(true);
+      try {
+        const res = await fetch('/api/mail/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setMessage({ type: 'error', text: data.error ?? 'Errore invio mail.' });
+          return { ok: false, error: data.error };
+        }
+        setMessage({ type: 'ok', text: data.message });
+        return {
+          ok: true,
+          record: data.record as MailDispatchRecord,
+          dispatches: data.dispatches as MailDispatchRecord[],
+        };
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
+
+  // External REST API Keys & Connectors
+  const fetchExternalApiState = useCallback(async (): Promise<{
+    ok: boolean;
+    keys?: ExternalApiKeySummary[];
+    connectors?: ExternalRestConnector[];
+    error?: string;
+  }> => {
+    const res = await fetch('/api/external/connectors');
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, keys: data.keys, connectors: data.connectors };
+  }, []);
+
+  const createExternalApiKey = useCallback(
+    async (label: string, scopes: ExternalApiKeySummary['scopes']) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Sbloccare prima la sessione amministratore.' };
+      }
+      const res = await fetch('/api/external/keys', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ label, scopes }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setMessage({ type: 'error', text: data.error });
+        return { ok: false, error: data.error };
+      }
+      setMessage({ type: 'ok', text: data.message });
+      return {
+        ok: true,
+        plainTextKey: data.plainTextKey as string,
+        keys: data.keys as ExternalApiKeySummary[],
+      };
+    },
+    [adminToken]
+  );
+
+  const revokeExternalApiKey = useCallback(
+    async (id: string) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta.' };
+      }
+      const res = await fetch(`/api/external/keys/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setMessage({ type: 'error', text: data.error });
+        return { ok: false, error: data.error };
+      }
+      setMessage({ type: 'ok', text: data.message });
+      return { ok: true, keys: data.keys as ExternalApiKeySummary[] };
+    },
+    [adminToken]
+  );
+
+  const saveExternalConnector = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta.' };
+      }
+      const res = await fetch('/api/external/connectors', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setMessage({ type: 'error', text: data.error });
+        return { ok: false, error: data.error };
+      }
+      setMessage({ type: 'ok', text: data.message });
+      return { ok: true, connectors: data.connectors as ExternalRestConnector[] };
+    },
+    [adminToken]
+  );
+
+  const runConnectorSync = useCallback(
+    async (id: string) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta.' };
+      }
+      setBusy(true);
+      try {
+        const res = await fetch(`/api/external/connectors/${id}/sync`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setMessage({ type: 'error', text: data.error });
+          return { ok: false, error: data.error };
+        }
+        if (data.state) setState(data.state);
+        setMessage({ type: 'ok', text: data.message });
+        return {
+          ok: true,
+          connectors: data.connectors as ExternalRestConnector[],
+          syncResult: data.syncResult as ExternalSyncResult,
+        };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adminToken]
+  );
+
+  const runManualPriceSkuSync = useCallback(
+    async (updates: PriceSkuUpdatePayload[], createIfMissing = true) => {
+      setBusy(true);
+      try {
+        const res = await fetch('/api/external/sync-manual', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ updates, createIfMissing }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setMessage({ type: 'error', text: data.error });
+          return { ok: false, error: data.error };
+        }
+        if (data.state) setState(data.state);
+        setMessage({ type: 'ok', text: data.message });
+        return { ok: true, syncResult: data.syncResult as ExternalSyncResult };
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
+
+  // Automotive Spare Parts Scenario & NIS2 Report
+  const loadAutoPartsScenario = useCallback(
+    () => executePost('/api/simulation/autoparts', 'POST'),
+    [executePost]
+  );
+
+  const fetchNis2Report = useCallback(async (): Promise<{
+    ok: boolean;
+    report?: Nis2AssessmentReport;
+    error?: string;
+  }> => {
+    const res = await fetch('/api/nis2/report', {
+      headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, report: data.report };
+  }, [adminToken]);
+
+  const downloadBackupSnapshot = useCallback(async (): Promise<{
+    ok: boolean;
+    snapshot?: unknown;
+    error?: string;
+  }> => {
+    if (!adminToken) {
+      return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta.' };
+    }
+    const res = await fetch('/api/backup/snapshot', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, snapshot: data.snapshot };
+  }, [adminToken]);
+
   return {
     state,
     session,
@@ -543,5 +843,19 @@ export function useErpClient() {
     importCsv,
     importCsvFileStreaming,
     resetServerDatabase,
+    fetchAuditLogs,
+    fetchMailState,
+    saveMailConfig,
+    testMailConnection,
+    sendMailMessage,
+    fetchExternalApiState,
+    createExternalApiKey,
+    revokeExternalApiKey,
+    saveExternalConnector,
+    runConnectorSync,
+    runManualPriceSkuSync,
+    loadAutoPartsScenario,
+    fetchNis2Report,
+    downloadBackupSnapshot,
   };
 }
