@@ -1,5 +1,5 @@
-# Workflow Release Multipiattaforma: pacchetti nativi locali e immagine Docker opzionale
-name: Release Multipiattaforma (Sorgenti/Binari Locali + Docker Opzionale)
+# Workflow Release Multipiattaforma: binari monolitici Rust (acg-server + acg-pdl) su Socket IPC e Docker opzionale
+name: Release Multipiattaforma (Binari Monolitici Rust + Sorgenti Locali)
 
 on:
   push:
@@ -45,27 +45,20 @@ jobs:
           name: release-notes
           path: release-notes.md
 
-  build-web-bundle:
-    name: Pacchetto Web & Server Node.js Standalone
+  build-native-sources:
+    name: Archivio Sorgenti Compilabili in Locale
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
       - run: sh ./scripts/build-release.sh "${{ needs.prepare-notes.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: web-node-bundle
-          path: release-artifacts/v${{ needs.prepare-notes.outputs.version }}/*.tar.gz
+          name: native-sources-bundle
+          path: release-artifacts/v${{ needs.prepare-notes.outputs.version }}/acg-erp-native-sources-*.tar.gz
 
   build-linux-x86_64:
-    name: Linux x86_64 (Client PDL + Server Rust)
+    name: Linux x86_64 (acg-server + acg-pdl)
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
@@ -73,14 +66,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-gnu
-      - name: Compilazione binari Linux x86_64
+      - name: Compilazione binari monolitici Linux x86_64
         run: |
-          cd client && cargo build --release --target x86_64-unknown-linux-gnu && cd ..
           cd rust-server && cargo build --release --target x86_64-unknown-linux-gnu --bin acg-server && cd ..
+          cd client && cargo build --release --target x86_64-unknown-linux-gnu --bin acg-pdl && cd ..
           mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
-          cp client/target/x86_64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
           cp rust-server/target/x86_64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
+          cp client/target/x86_64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
+          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
           tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
       - uses: actions/upload-artifact@v4
         with:
@@ -88,7 +81,7 @@ jobs:
           path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz
 
   build-linux-aarch64:
-    name: Linux ARM64 (Client PDL + Server Rust)
+    name: Linux ARM64 (acg-server + acg-pdl)
     needs: prepare-notes
     runs-on: ubuntu-24.04-arm
     steps:
@@ -96,14 +89,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-gnu
-      - name: Compilazione binari Linux ARM64
+      - name: Compilazione binari monolitici Linux ARM64
         run: |
-          cd client && cargo build --release --target aarch64-unknown-linux-gnu && cd ..
           cd rust-server && cargo build --release --target aarch64-unknown-linux-gnu --bin acg-server && cd ..
+          cd client && cargo build --release --target aarch64-unknown-linux-gnu --bin acg-pdl && cd ..
           mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
-          cp client/target/aarch64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
           cp rust-server/target/aarch64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
+          cp client/target/aarch64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
+          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
           tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-aarch64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
       - uses: actions/upload-artifact@v4
         with:
@@ -111,7 +104,7 @@ jobs:
           path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-aarch64.tar.gz
 
   build-windows:
-    name: Windows (${{ matrix.arch }})
+    name: Windows (${{ matrix.arch }} — acg-server.exe + acg-pdl.exe)
     needs: prepare-notes
     strategy:
       matrix:
@@ -126,24 +119,28 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Compilazione binario Windows MSVC
+      - name: Compilazione binari monolitici Windows MSVC
         shell: pwsh
         run: |
-          cd client
-          cargo build --release --target ${{ matrix.target }}
+          cd rust-server
+          cargo build --release --target ${{ matrix.target }} --bin acg-server
           cd ..
-          $stage = "acg-pdl-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}"
+          cd client
+          cargo build --release --target ${{ matrix.target }} --bin acg-pdl
+          cd ..
+          $stage = "acg-erp-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "rust-server/target/${{ matrix.target }}/release/acg-server.exe" "$stage/"
           Copy-Item "client/target/${{ matrix.target }}/release/acg-pdl.exe" "$stage/"
-          Copy-Item "client/pdl-config.toml.example","LICENSE","README.md","CHANGELOG.md","CONTRIBUTING.md" "$stage/"
+          Copy-Item "rust-server/.env.example","client/pdl-config.toml.example","LICENSE","README.md","CHANGELOG.md","CONTRIBUTING.md" "$stage/"
           Compress-Archive -Path "$stage/*" -DestinationPath "${stage}.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}
-          path: acg-pdl-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}.zip
+          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}.zip
 
   build-macos-universal:
-    name: macOS Universal Binary (arm64 + x86_64)
+    name: macOS Universal Binary (arm64 + x86_64 — acg-server + acg-pdl)
     needs: prepare-notes
     runs-on: macos-latest
     steps:
@@ -153,26 +150,34 @@ jobs:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Compilazione Universal Binary con lipo
         run: |
-          cd client
-          cargo build --release --target aarch64-apple-darwin
-          cargo build --release --target x86_64-apple-darwin
+          cd rust-server
+          cargo build --release --target aarch64-apple-darwin --bin acg-server
+          cargo build --release --target x86_64-apple-darwin --bin acg-server
           cd ..
-          STAGE="acg-pdl-v${{ needs.prepare-notes.outputs.version }}-macos-universal"
+          cd client
+          cargo build --release --target aarch64-apple-darwin --bin acg-pdl
+          cargo build --release --target x86_64-apple-darwin --bin acg-pdl
+          cd ..
+          STAGE="acg-erp-v${{ needs.prepare-notes.outputs.version }}-macos-universal"
           mkdir -p "$STAGE"
+          lipo -create \
+            rust-server/target/aarch64-apple-darwin/release/acg-server \
+            rust-server/target/x86_64-apple-darwin/release/acg-server \
+            -output "$STAGE/acg-server"
           lipo -create \
             client/target/aarch64-apple-darwin/release/acg-pdl \
             client/target/x86_64-apple-darwin/release/acg-pdl \
             -output "$STAGE/acg-pdl"
-          chmod +x "$STAGE/acg-pdl"
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
+          chmod +x "$STAGE/acg-server" "$STAGE/acg-pdl"
+          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
           name: macos-universal
-          path: acg-pdl-v${{ needs.prepare-notes.outputs.version }}-macos-universal.tar.gz
+          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-macos-universal.tar.gz
 
   docker-publish:
-    name: Immagine Docker Opzionale (amd64 + arm64)
+    name: Immagine Docker Opzionale Server Socket (amd64 + arm64)
     needs: prepare-notes
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
@@ -195,7 +200,8 @@ jobs:
             type=raw,value=latest
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: rust-server
+          file: rust-server/deploy/Dockerfile.server
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -205,7 +211,7 @@ jobs:
     name: Pubblicazione GitHub Release con Checksum
     needs:
       - prepare-notes
-      - build-web-bundle
+      - build-native-sources
       - build-linux-x86_64
       - build-linux-aarch64
       - build-windows

@@ -1,18 +1,20 @@
+//! Punto di ingresso del server monolitico `acg-server` su Socket IPC nativo.
+//! Nessun webserver HTTP integrato: i client monolitici `acg-pdl` comunicano direttamente su Unix/TCP socket.
+
 mod error;
 mod gpg;
 mod repository;
-mod routes;
+mod socket_server;
 
-use std::net::SocketAddr;
+use std::path::PathBuf;
 
-use axum::http::HeaderValue;
+use acg_shared::{validate_socket_addr, DEFAULT_SOCKET_ADDR};
 use sqlx::mysql::MySqlPoolOptions;
-use tower_http::cors::CorsLayer;
-use tower_http::trace::TraceLayer;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::gpg::GpgCryptoService;
-use crate::repository::MariaDbRepository;
+use crate::repository::{ErpRepository, LocalMonolithRepository, MariaDbRepository};
+use crate::socket_server::SocketServerContext;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -21,22 +23,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "acg_server=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "acg_server=info".into()),
         )
         .with(tracing_subscriber::fmt::layer())
         .init();
 
-    let database_url = std::env::var("DATABASE_URL")
-        .expect("Variabile DATABASE_URL obbligatoria (es. mysql://user:pass@127.0.0.1:3306/acg_erp?ssl-mode=REQUIRED)");
-    let bind_addr: SocketAddr = std::env::var("SERVER_BIND_ADDR")
-        .unwrap_or_else(|_| "0.0.0.0:8443".into())
-        .parse()?;
+    let raw_socket = std::env::var("ACG_SOCKET_ADDR")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_SOCKET_ADDR.to_string());
 
-    let gpg_binary = std::env::var("GPG_BINARY").unwrap_or_else(|_| "gpg".into());
-    let gpg_homedir = std::env::var("GPG_HOMEDIR").unwrap_or_else(|_| "./gnupg-vault".into());
-    let gpg_recipient = std::env::var("GPG_RECIPIENT")
-        .expect("Variabile GPG_RECIPIENT obbligatoria (fingerprint o email chiave OpenPGP)");
-    let gpg_passphrase = std::env::var("GPG_PASSPHRASE").ok();
+    let endpoint = validate_socket_addr(&raw_socket).map_err(|e| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("Configurazione ACG_SOCKET_ADDR non valida ({raw_socket}): {e}"),
+        )
+    })?;
+
     let hmac_secret = std::env::var("BLIND_INDEX_HMAC_KEY")
         .expect("Variabile BLIND_INDEX_HMAC_KEY obbligatoria (chiave segreta random minimo 32 byte)");
 
@@ -58,7 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     } else if allow_insecure_dev {
         tracing::warn!(
-            "ATTENZIONE: ACG_ALLOW_INSECURE_DEV=true e ACG_PDL_TOKEN assente — autenticazione Bearer PDL disabilitata!"
+            "ATTENZIONE: ACG_ALLOW_INSECURE_DEV=true e ACG_PDL_TOKEN assente — autenticazione PDL sul socket disabilitata!"
         );
     } else {
         return Err(
@@ -66,48 +69,79 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    tracing::info!("Inizializzazione servizio GnuPG ({gpg_homedir})...");
-    let gpg = GpgCryptoService::new(
-        gpg_binary,
-        gpg_homedir,
-        gpg_recipient,
-        gpg_passphrase,
-        hmac_secret.as_bytes(),
-    );
-    gpg.health_check().await?;
-    tracing::info!("Chiave GPG verificata e attiva ({})", gpg.key_id());
+    let gpg_binary = std::env::var("GPG_BINARY").unwrap_or_else(|_| "gpg".into());
+    let gpg_homedir = std::env::var("GPG_HOMEDIR").unwrap_or_else(|_| "./gnupg-vault".into());
+    let gpg_recipient = std::env::var("GPG_RECIPIENT")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let gpg_passphrase = std::env::var("GPG_PASSPHRASE").ok();
 
-    tracing::info!("Connessione a MariaDB / MySQL...");
-    let pool = MySqlPoolOptions::new()
-        .max_connections(16)
-        .connect(&database_url)
-        .await?;
-
-    sqlx::migrate!("./migrations").run(&pool).await?;
-    tracing::info!("Migrazioni schema MariaDB applicate.");
-
-    let repo = MariaDbRepository::new(pool, gpg);
-    repo.bootstrap_if_empty().await?;
-    tracing::info!("Archivi MariaDB cifrati GPG pronti.");
-
-    let cors = match std::env::var("ALLOWED_ORIGINS") {
-        Ok(raw) if !raw.trim().is_empty() => {
-            let origins: Vec<HeaderValue> = raw
-                .split(',')
-                .filter_map(|o| HeaderValue::from_str(o.trim()).ok())
-                .collect();
-            CorsLayer::new().allow_origin(origins)
-        }
-        _ => CorsLayer::new(),
+    let gpg_service = if let Some(recipient) = gpg_recipient {
+        tracing::info!("Inizializzazione servizio GnuPG ({gpg_homedir})...");
+        let service = GpgCryptoService::new(
+            gpg_binary,
+            gpg_homedir,
+            recipient,
+            gpg_passphrase,
+            hmac_secret.as_bytes(),
+        );
+        service.health_check().await?;
+        tracing::info!("Chiave GPG verificata e attiva ({})", service.key_id());
+        Some(service)
+    } else {
+        None
     };
 
-    let app = routes::api_router(repo, pdl_token)
-        .layer(TraceLayer::new_for_http())
-        .layer(cors);
+    let database_url = std::env::var("DATABASE_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "file://./data/acg-monolith-vault.dat".to_string());
 
-    tracing::info!("[ACG-ERP-SERVER] In ascolto su http://{bind_addr}");
-    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
-    axum::serve(listener, app).await?;
+    let repo = if database_url.starts_with("mysql://") || database_url.starts_with("mariadb://") {
+        let gpg = gpg_service.ok_or(
+            "Variabile GPG_RECIPIENT obbligatoria in modalità database MariaDB/MySQL.",
+        )?;
+        tracing::info!("Connessione a MariaDB / MySQL...");
+        let pool = MySqlPoolOptions::new()
+            .max_connections(16)
+            .connect(&database_url)
+            .await?;
+        sqlx::migrate!("./migrations").run(&pool).await?;
+        tracing::info!("Migrazioni schema MariaDB applicate.");
+        let maria = MariaDbRepository::new(pool, gpg);
+        maria.bootstrap_if_empty().await?;
+        ErpRepository::MariaDb(maria)
+    } else {
+        if gpg_service.is_none() && !allow_insecure_dev {
+            return Err(
+                "Variabile GPG_RECIPIENT obbligatoria per cifrare l'archivio monolitico locale (oppure ACG_ALLOW_INSECURE_DEV=true solo in sviluppo isolato).".into(),
+            );
+        }
+        let vault_path_str = database_url
+            .strip_prefix("file://")
+            .unwrap_or(&database_url);
+        let vault_path = PathBuf::from(vault_path_str);
+        tracing::info!(
+            "Avvio archivio monolitico locale su {}...",
+            vault_path.display()
+        );
+        let monolith = LocalMonolithRepository::new(vault_path, hmac_secret.as_bytes(), gpg_service);
+        monolith.bootstrap_if_empty().await?;
+        ErpRepository::LocalMonolith(monolith)
+    };
 
+    tracing::info!(
+        "Persistenza attiva: {} ({})",
+        repo.engine_label(),
+        repo.encryption_label()
+    );
+
+    let ctx = SocketServerContext {
+        repo,
+        pdl_token,
+        transport_label: endpoint.to_uri(),
+    };
+
+    socket_server::serve_socket(endpoint, ctx).await?;
     Ok(())
 }

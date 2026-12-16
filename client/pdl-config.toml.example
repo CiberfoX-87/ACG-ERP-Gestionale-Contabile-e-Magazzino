@@ -1,12 +1,13 @@
-# Configurazione Postazione di Lavoro (PDL) — ACG ERP Client
+# Configurazione Postazione di Lavoro (PDL) — Client Monolitico ACG ERP (Socket IPC)
 # Copiare in:
 #   Linux/macOS: ~/.config/acg-pdl/config.toml  (chmod 600)
 #   Windows:     %APPDATA%\ACG-ERP\pdl-config.toml
 
-server_url = "https://192.168.1.10:8443"
+# Indirizzo Socket IPC nativo verso acg-server (nessun webserver HTTP):
+#   Linux/macOS locale : "unix:///tmp/acg-erp.sock"
+#   Rete LAN / Windows : "tcp://127.0.0.1:9443"
+socket_addr = "unix:///tmp/acg-erp.sock"
 workstation_id = "PDL-CONTAB01"
 user_id = "CONTAB01"
 auth_token = "SOSTITUISCI_CON_ACG_PDL_TOKEN"
-# ca_cert_path = "/etc/acg-pdl/ca-interna.pem"
-# client_identity_pem = "/etc/acg-pdl/pdl-client-mtls.pem"
 timeout_secs = 15

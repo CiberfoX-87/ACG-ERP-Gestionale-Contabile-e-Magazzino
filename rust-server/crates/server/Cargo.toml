@@ -1,3 +1,4 @@
+# Dipendenze del server monolitico ACG ERP su Socket IPC nativo (nessun webserver HTTP)
 [package]
 name = "acg-server"
 version.workspace = true
@@ -9,7 +10,6 @@ path = "src/main.rs"
 
 [dependencies]
 acg-shared = { path = "../shared" }
-axum = "0.7"
 chrono.workspace = true
 dotenvy = "0.15"
 hex = "0.4"
@@ -21,7 +21,6 @@ sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "mysql", "c
 subtle = "2.6"
 thiserror.workspace = true
 tokio.workspace = true
-tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1.10", features = ["v4"] }

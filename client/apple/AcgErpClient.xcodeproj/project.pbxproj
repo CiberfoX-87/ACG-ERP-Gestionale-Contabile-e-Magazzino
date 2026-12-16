@@ -23,6 +23,7 @@
 		A1000000000000000000000E /* engine.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = engine.rs; path = ../../crates/shared/src/engine.rs; sourceTree = "<group>"; };
 		A1000000000000000000000F /* seed.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = seed.rs; path = ../../crates/shared/src/seed.rs; sourceTree = "<group>"; };
 		A10000000000000000000010 /* acg-pdl */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "acg-pdl"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000011 /* protocol.rs */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.rust; name = protocol.rs; path = ../../crates/shared/src/protocol.rs; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -43,6 +44,7 @@
 			children = (
 				A1000000000000000000000B /* lib.rs */,
 				A1000000000000000000000C /* models.rs */,
+				A10000000000000000000011 /* protocol.rs */,
 				A1000000000000000000000D /* compliance.rs */,
 				A1000000000000000000000E /* engine.rs */,
 				A1000000000000000000000F /* seed.rs */,

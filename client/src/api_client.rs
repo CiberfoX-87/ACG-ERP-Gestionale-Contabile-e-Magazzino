@@ -1,15 +1,20 @@
-use std::fs;
+//! Client Socket IPC sincrono del terminale monolitico PDL (`acg-pdl`).
+//! Comunica direttamente tramite Unix Domain Socket o TCP Stream Socket con frame binari a lunghezza prefissata.
+
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+#[cfg(unix)]
+use std::os::unix::net::UnixStream;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use acg_shared::{
-    ApiErrorResponse, ApiSuccessResponse, PostJournalRequest, RegisterMovementRequest,
-    SettleScheduleRequest, UpsertPartnerRequest,
+    read_frame_sync, validate_socket_addr, write_frame_sync, ApiSuccessResponse,
+    PostJournalRequest, RegisterMovementRequest, SocketCommand, SocketEndpoint,
+    SocketRequestEnvelope, SocketResponse, UpsertPartnerRequest,
 };
-use reqwest::blocking::{Client, RequestBuilder};
-use reqwest::{Certificate, Identity};
-use serde::Serialize;
 
-use crate::config::{sanitize_pdl_identifier, validate_server_url, PdlConfig};
+use crate::config::{sanitize_pdl_identifier, PdlConfig};
 
 fn sanitize_terminal_text(raw: &str, max_chars: usize) -> String {
     raw.chars()
@@ -18,15 +23,55 @@ fn sanitize_terminal_text(raw: &str, max_chars: usize) -> String {
         .collect()
 }
 
+enum NativeSocketStream {
+    #[cfg(unix)]
+    Unix(UnixStream),
+    Tcp(TcpStream),
+}
+
+impl Read for NativeSocketStream {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self {
+            #[cfg(unix)]
+            NativeSocketStream::Unix(s) => s.read(buf),
+            NativeSocketStream::Tcp(s) => s.read(buf),
+        }
+    }
+}
+
+impl Write for NativeSocketStream {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        match self {
+            #[cfg(unix)]
+            NativeSocketStream::Unix(s) => s.write(buf),
+            NativeSocketStream::Tcp(s) => s.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        match self {
+            #[cfg(unix)]
+            NativeSocketStream::Unix(s) => s.flush(),
+            NativeSocketStream::Tcp(s) => s.flush(),
+        }
+    }
+}
+
+/// Client monolitico di interconnessione su Socket verso `acg-server`.
 pub struct AcgRpcClient {
-    http: Client,
     config: PdlConfig,
+    endpoint: SocketEndpoint,
+    stream: Mutex<Option<NativeSocketStream>>,
 }
 
 impl AcgRpcClient {
     pub fn new(config: PdlConfig) -> Result<Self, String> {
-        let http = build_http_client(&config)?;
-        Ok(Self { http, config })
+        let endpoint = validate_socket_addr(&config.socket_addr)?;
+        Ok(Self {
+            config,
+            endpoint,
+            stream: Mutex::new(None),
+        })
     }
 
     pub fn config(&self) -> &PdlConfig {
@@ -34,59 +79,47 @@ impl AcgRpcClient {
     }
 
     pub fn reconfigure(&mut self, next: PdlConfig) -> Result<(), String> {
-        let http = build_http_client(&next)?;
-        self.http = http;
+        let endpoint = validate_socket_addr(&next.socket_addr)?;
+        if let Ok(mut guard) = self.stream.lock() {
+            *guard = None;
+        }
+        self.endpoint = endpoint;
         self.config = next;
         Ok(())
     }
 
-    /// Verifica connettività di rete/TLS verso il server Rust e stato MariaDB+GPG.
+    /// Verifica connettività diretta sul socket verso `acg-server` misurando la latenza RTT.
     pub fn check_health(&self) -> Result<(u128, String), String> {
-        let url = format!("{}/api/health", self.config.server_url);
         let start = Instant::now();
-        let resp = self
-            .http
-            .get(&url)
-            .send()
-            .map_err(|e| format!("CPF8002: Server non raggiungibile ({url}): {e}"))?;
+        let resp = self.send_command(SocketCommand::Ping)?;
         let rtt_ms = start.elapsed().as_millis();
 
-        if !resp.status().is_success() {
-            return Err(format!("CPF8006: Healthcheck HTTP {}", resp.status()));
+        match resp {
+            SocketResponse::Pong(info) => Ok((rtt_ms, info.engine)),
+            SocketResponse::Error(err) => Err(sanitize_terminal_text(&err.error, 240)),
+            SocketResponse::Success(_) => {
+                Err("CPF8005: Risposta Ping inattesa dal server socket.".into())
+            }
         }
-        let body: serde_json::Value = resp
-            .json()
-            .map_err(|e| format!("CPF8005: Risposta healthcheck non valida: {e}"))?;
-        let engine = body
-            .get("engine")
-            .and_then(|v| v.as_str())
-            .unwrap_or("rust-axum-mariadb-gpg");
-        Ok((rtt_ms, engine.to_string()))
     }
 
     pub fn fetch_state(&self) -> Result<ApiSuccessResponse, String> {
-        let url = format!("{}/api/state", self.config.server_url);
-        let resp = self
-            .apply_pdl_headers(self.http.get(&url))
-            .send()
-            .map_err(|e| format!("CPF8002: Server Rust non raggiungibile ({url}): {e}"))?;
-
-        self.decode_response(resp)
+        self.call_state_rpc(SocketCommand::GetState)
     }
 
     pub fn post_journal(&self, req: &PostJournalRequest) -> Result<ApiSuccessResponse, String> {
-        self.post_json("/api/journal", req)
+        self.call_state_rpc(SocketCommand::PostJournal(req.clone()))
     }
 
     pub fn register_movement(
         &self,
         req: &RegisterMovementRequest,
     ) -> Result<ApiSuccessResponse, String> {
-        self.post_json("/api/warehouse/movements", req)
+        self.call_state_rpc(SocketCommand::RegisterMovement(req.clone()))
     }
 
     pub fn create_partner(&self, req: &UpsertPartnerRequest) -> Result<ApiSuccessResponse, String> {
-        self.post_json("/api/partners", req)
+        self.call_state_rpc(SocketCommand::CreatePartner(req.clone()))
     }
 
     pub fn settle_schedule(
@@ -94,93 +127,141 @@ impl AcgRpcClient {
         schedule_id: &str,
         paid_date: &str,
     ) -> Result<ApiSuccessResponse, String> {
-        let encoded_id = urlencoding::encode(schedule_id.trim());
-        let path = format!("/api/schedule/{encoded_id}/settle");
-        let payload = SettleScheduleRequest {
+        self.call_state_rpc(SocketCommand::SettleSchedule {
+            id: schedule_id.trim().to_string(),
             paid_date: paid_date.to_string(),
-        };
-        self.post_json(&path, &payload)
+        })
     }
 
     pub fn reset_system(&self) -> Result<ApiSuccessResponse, String> {
-        self.post_json("/api/system/reset", &serde_json::json!({}))
+        self.call_state_rpc(SocketCommand::ResetSystem)
     }
 
-    fn apply_pdl_headers(&self, mut req: RequestBuilder) -> RequestBuilder {
-        let ws = sanitize_pdl_identifier(&self.config.workstation_id, "PDL-0001");
-        let usr = sanitize_pdl_identifier(&self.config.user_id, "CONTAB01");
-        req = req
-            .header("X-PDL-Workstation", ws)
-            .header("X-PDL-User", usr);
-
-        if let Some(ref token) = self.config.auth_token {
-            if !token.trim().is_empty() {
-                req = req.bearer_auth(token.trim());
+    fn call_state_rpc(&self, command: SocketCommand) -> Result<ApiSuccessResponse, String> {
+        match self.send_command(command)? {
+            SocketResponse::Success(ok) => Ok(ok),
+            SocketResponse::Error(err) => Err(sanitize_terminal_text(&err.error, 240)),
+            SocketResponse::Pong(_) => {
+                Err("CPF8005: Risposta Pong inattesa su operazione contabile.".into())
             }
         }
-        req
     }
 
-    fn post_json<T: Serialize>(
-        &self,
-        path: &str,
-        body: &T,
-    ) -> Result<ApiSuccessResponse, String> {
-        let url = format!("{}{path}", self.config.server_url);
-        let resp = self
-            .apply_pdl_headers(self.http.post(&url))
-            .json(body)
-            .send()
-            .map_err(|e| format!("CPF8003: Errore trasmissione verso server ({url}): {e}"))?;
-
-        self.decode_response(resp)
-    }
-
-    fn decode_response(&self, resp: reqwest::blocking::Response) -> Result<ApiSuccessResponse, String> {
-        let status = resp.status();
-        let text = resp
-            .text()
-            .map_err(|e| format!("CPF8004: Errore lettura risposta server: {e}"))?;
-
-        if status.is_success() {
-            serde_json::from_str::<ApiSuccessResponse>(&text)
-                .map_err(|e| format!("CPF8005: Risposta JSON non valida dal server: {e}"))
-        } else if let Ok(err) = serde_json::from_str::<ApiErrorResponse>(&text) {
-            Err(sanitize_terminal_text(&err.error, 240))
-        } else {
-            let safe_snippet = sanitize_terminal_text(&text, 240);
-            Err(format!("CPF8099: Errore HTTP {status}: {safe_snippet}"))
+    fn build_envelope(&self, command: SocketCommand) -> SocketRequestEnvelope {
+        SocketRequestEnvelope {
+            workstation: sanitize_pdl_identifier(&self.config.workstation_id, "PDL-0001"),
+            user: sanitize_pdl_identifier(&self.config.user_id, "CONTAB01"),
+            auth_token: self
+                .config
+                .auth_token
+                .as_ref()
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty()),
+            command,
         }
+    }
+
+    fn connect_stream(&self) -> Result<NativeSocketStream, String> {
+        let timeout = Duration::from_secs(self.config.timeout_secs.clamp(3, 120));
+        match &self.endpoint {
+            SocketEndpoint::Tcp(addr) => {
+                let mut addrs = addr.to_socket_addrs().map_err(|e| {
+                    format!("CPF8002: Risoluzione indirizzo socket TCP ({addr}) fallita: {e}")
+                })?;
+                let first = addrs
+                    .next()
+                    .ok_or_else(|| format!("CPF8002: Nessun indirizzo risolto per {addr}"))?;
+                let stream = TcpStream::connect_timeout(&first, timeout).map_err(|e| {
+                    format!("CPF8002: Server socket non raggiungibile (tcp://{addr}): {e}")
+                })?;
+                let _ = stream.set_read_timeout(Some(timeout));
+                let _ = stream.set_write_timeout(Some(timeout));
+                let _ = stream.set_nodelay(true);
+                Ok(NativeSocketStream::Tcp(stream))
+            }
+            SocketEndpoint::Unix(path) => {
+                #[cfg(unix)]
+                {
+                    let stream = UnixStream::connect(path).map_err(|e| {
+                        format!("CPF8002: Unix Socket non raggiungibile (unix://{path}): {e}")
+                    })?;
+                    let _ = stream.set_read_timeout(Some(timeout));
+                    let _ = stream.set_write_timeout(Some(timeout));
+                    Ok(NativeSocketStream::Unix(stream))
+                }
+                #[cfg(not(unix))]
+                {
+                    let _ = path;
+                    Err("CPF8033: Unix Domain Socket non supportato su Windows; usare tcp://host:porta.".into())
+                }
+            }
+        }
+    }
+
+    fn send_command(&self, command: SocketCommand) -> Result<SocketResponse, String> {
+        let envelope = self.build_envelope(command);
+        let mut guard = self
+            .stream
+            .lock()
+            .map_err(|_| "CPF8099: Lock connessione socket corrotto.".to_string())?;
+
+        // Prova a riutilizzare la connessione persistente; in caso di disconnessione tenta una riconnessione trasparente.
+        for attempt in 0..2 {
+            if guard.is_none() {
+                *guard = Some(self.connect_stream()?);
+            }
+            let Some(sock) = guard.as_mut() else {
+                continue;
+            };
+
+            let io_res = (|| -> Result<SocketResponse, String> {
+                write_frame_sync(sock, &envelope)?;
+                read_frame_sync::<_, SocketResponse>(sock)
+            })();
+
+            match io_res {
+                Ok(resp) => return Ok(resp),
+                Err(err) => {
+                    *guard = None;
+                    if attempt == 1 {
+                        return Err(err);
+                    }
+                }
+            }
+        }
+
+        Err("CPF8002: Connessione al server socket fallita.".into())
     }
 }
 
-fn build_http_client(config: &PdlConfig) -> Result<Client, String> {
-    validate_server_url(&config.server_url)?;
-    let mut builder = Client::builder().timeout(Duration::from_secs(config.timeout_secs.clamp(3, 120)));
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acg_shared::{write_frame_sync, SocketHealthInfo};
+    use std::net::TcpListener;
 
-    if let Some(ref ca_path) = config.ca_cert_path {
-        let clean = ca_path.trim();
-        if !clean.is_empty() {
-            let pem = fs::read(clean)
-                .map_err(|e| format!("CPF8020: Lettura certificato CA ({clean}) fallita: {e}"))?;
-            let cert = Certificate::from_pem(&pem)
-                .map_err(|e| format!("CPF8021: Certificato CA PEM non valido: {e}"))?;
-            builder = builder.add_root_certificate(cert);
-        }
+    #[test]
+    fn scambio_ping_su_socket_tcp_nativo() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("Bind socket di test");
+        let port = listener.local_addr().unwrap().port();
+
+        let srv = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("Accept client");
+            let req: SocketRequestEnvelope = read_frame_sync(&mut stream).expect("Lettura req");
+            assert!(matches!(req.command, SocketCommand::Ping));
+            let resp = SocketResponse::Pong(SocketHealthInfo {
+                engine: "rust-monolith-socket-test".into(),
+                transport: format!("tcp://127.0.0.1:{port}"),
+                auth_required: true,
+            });
+            write_frame_sync(&mut stream, &resp).expect("Invio pong");
+        });
+
+        let mut cfg = PdlConfig::default();
+        cfg.socket_addr = format!("tcp://127.0.0.1:{port}");
+        let client = AcgRpcClient::new(cfg).expect("Inizializzazione client socket");
+        let (_rtt, engine) = client.check_health().expect("Healthcheck socket");
+        assert_eq!(engine, "rust-monolith-socket-test");
+        srv.join().unwrap();
     }
-
-    if let Some(ref id_path) = config.client_identity_pem {
-        let clean = id_path.trim();
-        if !clean.is_empty() {
-            let pem = fs::read(clean)
-                .map_err(|e| format!("CPF8022: Lettura identità mTLS ({clean}) fallita: {e}"))?;
-            let identity = Identity::from_pem(&pem)
-                .map_err(|e| format!("CPF8023: Identità client mTLS PEM non valida: {e}"))?;
-            builder = builder.identity(identity);
-        }
-    }
-
-    builder
-        .build()
-        .map_err(|e| format!("CPF8001: Impossibile inizializzare client HTTP/TLS PDL: {e}"))
 }

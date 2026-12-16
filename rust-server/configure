@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Configuratore build locale per il server nativo Rust ACG ERP (rust-server/) senza Docker
+# Configuratore build locale per il server monolitico Rust ACG ERP (rust-server/) su Socket IPC nativo
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -11,7 +11,7 @@ usage() {
   cat <<'EOF'
 Uso: ./configure [OPZIONI]
 
-Configura la compilazione locale nativa di acg-server (Rust + MariaDB + GnuPG).
+Configura la compilazione locale nativa del server monolitico acg-server (Socket IPC Unix/TCP + Archivio Locale / MariaDB + GnuPG).
 
 Opzioni:
   --prefix=DIR       Directory di installazione (predefinita: /usr/local)
@@ -73,10 +73,10 @@ GPG := ${GPG_BIN}
 MARIADB := ${MARIADB_BIN}
 EOF
 
-echo "Configurazione locale rust-server completata:"
+echo "Configurazione locale server monolitico Rust completata:"
 echo "  Cargo    : ${CARGO_BIN:-NON TROVATO}"
-echo "  GnuPG    : ${GPG_BIN:-non rilevato (necessario a runtime per cifratura OpenPGP)}"
-echo "  MariaDB  : ${MARIADB_BIN:-non rilevato (necessario DB locale o remoto a runtime)}"
+echo "  GnuPG    : ${GPG_BIN:-non rilevato (opzionale in dev; richiesto OpenPGP in produzione)}"
+echo "  MariaDB  : ${MARIADB_BIN:-non rilevato (opzionale: predefinito Archivio Monolitico Locale)}"
 echo "  Profilo  : ${PROFILE}"
 echo "  Target   : ${TARGET:-nativo host}"
 echo "  Output   : ${SCRIPT_DIR}/config.mk"

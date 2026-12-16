@@ -1,60 +1,68 @@
-# ACG ERP — Gestionale Contabile, Magazzino & Conformità (Client / Server)
+# ACG ERP — Applicazione Monolitica Rust su Socket IPC (Client / Server)
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
-[![Post-Quantum Ready](https://img.shields.io/badge/Crypto-ML--KEM--768%20%2B%20ML--DSA--65-green.svg)](#crittografia-quantum-ready)
-[![NIS2 & GDPR](https://img.shields.io/badge/Compliance-NIS2%20%26%20GDPR-cyan.svg)](#conformità-nis2--gdpr-reg-ue-2016679)
+[![Rust Monolith](https://img.shields.io/badge/Architecture-Monolithic%20Rust%20Socket%20IPC-orange.svg)](#architettura-monolitica-su-socket)
+[![Post-Quantum Ready](https://img.shields.io/badge/Crypto-AES256%20%2B%20HMAC--SHA512%20%2B%20OpenPGP-green.svg)](#sicurezza-e-crittografia-a-riposo)
+[![NIS2 & GDPR](https://img.shields.io/badge/Compliance-NIS2%20%26%20GDPR-cyan.svg)](#sicurezza-e-crittografia-a-riposo)
 
-Sistema gestionale aziendale open source in architettura **Client / Server** per contabilità generale italiana, fatturazione elettronica **SDI** (FatturaPA v1.2.2) con **Reverse Charge**, documenti di trasporto (**DDT**), magazzino con codici **OEM** e lettore **barcode**, importazione **CSV fino a 300 MB**, comunicazioni **Email SMTP / OAuth2**, **REST API** listini/SKU, simulatore **Autoricambi**, log tamper-evident **SHA3-512**, conformità **NIS2** & **GDPR** e crittografia **Quantum-Ready** (NIST FIPS 203 / 204).
+Sistema gestionale aziendale open source scritto interamente in **Rust** come **soluzione monolitica Client / Server basata su Socket IPC nativi** (`unix://` e `tcp://`), **senza alcun webserver HTTP**.
+
+Sia il server (`acg-server`) sia il client terminale PDL (`acg-pdl`) vengono compilati localmente come eseguibili monolitici autonomi e comunicano tramite un protocollo binario a frame con lunghezza prefissata.
 
 ---
 
 ## Indice
 
-1. [Architettura del Repository](#architettura-del-repository)
+1. [Architettura Monolitica su Socket](#architettura-monolitica-su-socket)
 2. [Requisiti di Sistema](#requisiti-di-sistema)
 3. [Compilazione ed Esecuzione Locale (Senza Docker)](#compilazione-ed-esecuzione-locale-senza-docker)
 4. [Uso Opzionale con Docker](#uso-opzionale-con-docker)
-5. [Configurazione del Server e Password Amministratore](#configurazione-del-server-e-password-amministratore)
-6. [Compilazione con `configure` e `Makefile`](#compilazione-con-configure-e-makefile)
-7. [Compilazione Client PDL (`./client/`) per Piattaforma](#compilazione-client-pdl-client-per-piattaforma)
-8. [Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)](#server-rust--mariadb--cifratura-gpg-rust-server)
-9. [Funzionalità Principali & Tasti Funzione `F1`–`F12`](#funzionalità-principali--tasti-funzione-f1f12)
-10. [Crittografia Quantum-Ready](#crittografia-quantum-ready)
-11. [Conformità NIS2 & GDPR (Reg. UE 2016/679)](#conformità-nis2--gdpr-reg-ue-2016679)
-12. [Release Multipiattaforma GitHub & Build Locale](#release-multipiattaforma-github--build-locale)
-13. [Convenzioni Commit in Italiano, Licenza e Sicurezza](#convenzioni-commit-in-italiano-licenza-e-sicurezza)
+5. [Configurazione del Server Monolitico (`acg-server`)](#configurazione-del-server-monolitico-acg-server)
+6. [Compilazione Client PDL (`acg-pdl`) per Piattaforma](#compilazione-client-pdl-acg-pdl-per-piattaforma)
+7. [Funzionalità Contabili & Tasti Funzione `F1`–`F12`](#funzionalità-contabili--tasti-funzione-f1f12)
+8. [Sicurezza e Crittografia a Riposo](#sicurezza-e-crittografia-a-riposo)
+9. [Release Multipiattaforma GitHub & Build Locale](#release-multipiattaforma-github--build-locale)
+10. [Convenzioni Commit in Italiano, Licenza e Contributi](#convenzioni-commit-in-italiano-licenza-e-contributi)
 
 ---
 
-## Architettura del Repository
+## Architettura Monolitica su Socket
 
 ```text
++-----------------------------------+        Socket IPC Binario         +--------------------------------------+
+|    Client Monolitico PDL          |    [u32 len][Payload JSON UTF-8]  |     Server Monolitico Rust           |
+|    `./client/` -> `acg-pdl`       | <===============================> |     `./rust-server/` -> `acg-server` |
+|  (TUI Ratatui / Crossterm F1-F12) |   unix:///tmp/acg-erp.sock        |  - Persistenza Monolitica Locale     |
++-----------------------------------+   oppure tcp://127.0.0.1:9443     |    (`file://.../acg-monolith-vault`) |
+                                                                        |  - Oppure Enterprise MariaDB (`sqlx`)|
+                                                                        |  - Cifratura GnuPG AES256 + SHA512   |
+                                                                        +--------------------------------------+
+```
+
+### Struttura del Repository
+```text
 .
-├── Dockerfile                 # [Opzionale] Container produzione hardened multi-stage Node.js 22
-├── docker-compose.yml         # [Opzionale] Orchestrazione server ERP con volumi e healthcheck
-├── configure                  # Configuratore locale root (Node.js, npm, Cargo, client/, rust-server/)
-├── Makefile                   # Compilazione e avvio locale prioritari (+ target Docker opzionali)
+├── configure                  # Configuratore locale root (client/ + rust-server/ + hook commit IT)
+├── Makefile                   # Compilazione ed esecuzione locale prioritaria senza Docker
 ├── .gitmessage                # Template obbligatorio per messaggi di commit in italiano
-├── .githooks/commit-msg       # Hook Git di verifica messaggi di commit in italiano
-├── CONTRIBUTING.md            # Guida contributori, build locale senza Docker e policy commit
-├── server.ts                  # Server Express + middleware sicurezza + API REST + frontend Vite
-├── server/
-│   ├── quantumCrypto.ts       # Vault ML-KEM-768 + X25519 + ML-DSA-65 + AES-256-GCM + SHA3-512
-│   ├── auditLogger.ts         # Doppio stream audit APP / SYS_ADMIN con catena SHA3-512
-│   ├── adminAuth.ts           # Auth amministratore scrypt (N=32768) + token HMAC-SHA3-512 + lockout
-│   ├── mailService.ts         # Client SMTP (STARTTLS/SSL) & XOAUTH2 con segreti cifrati PQC1:
-│   ├── externalApi.ts         # REST API inbound con scope SHA3-512 & connettori anti-SSRF
-│   ├── nis2Compliance.ts      # Motore di valutazione NIS2 (Art. 21 & CSIRT Art. 23)
-│   ├── gdprCompliance.ts      # Registro trattamenti Art. 30, Data Breach Art. 33, Retention Art. 5
-│   └── database.ts            # Persistenza transazionale ERP, portabilità/oblio GDPR & simulazione auto
-├── src/                       # Frontend React/TypeScript (terminale PDL, motori PDF/CSV/SDI)
-├── client/                    # Client terminale nativo PDL in Rust (`acg-pdl`) per Linux/Windows/macOS
-├── rust-server/               # Server Rust Axum + MariaDB (`HMAC-SHA512`) + GnuPG OpenPGP (con configure/Makefile)
-├── scripts/build-release.sh   # Generatore pacchetti release locali + checksum SHA256/SHA512
-├── .github/                   # Workflow CI/Release multipiattaforma, Issue Templates & PR Template
-├── LICENSE                    # Licenza Open Source Apache-2.0
-├── CODE_OF_CONDUCT.md         # Codice di Condotta Contributor Covenant v2.1
-├── SECURITY.md                # Policy Coordinated Vulnerability Disclosure & postura PQC/NIS2
+├── .githooks/commit-msg       # Hook Git di controllo automatico commit in italiano
+├── CONTRIBUTING.md            # Guida contributori e verifiche locali Rust
+├── rust-server/               # Server monolitico Rust `acg-server` (Socket IPC Unix/TCP, NO HTTP)
+│   ├── configure & Makefile   # Build e avvio locale senza Docker
+│   ├── crates/shared/         # Modelli contabili, bilancio CEE, IVA, protocollo binario socket
+│   ├── crates/server/         # Listener socket, auth token constant-time, GnuPG, LocalMonolith & MariaDB
+│   └── deploy/                # Dockerfile / docker-compose opzionali (Socket TCP 9443)
+├── client/                    # Client terminale monolitico PDL `acg-pdl` (Linux / Windows / macOS)
+│   ├── configure & Makefile   # Build POSIX locale
+│   ├── crates/shared/         # Stesso crate protocollo socket e motore contabile/IVA
+│   ├── linux/                 # Script shell Linux e lanciatore desktop
+│   ├── windows/               # Soluzione Visual Studio 2022 (`AcgErpClient.sln`, MSVC x64/ARM64)
+│   └── apple/                 # Progetto Xcode (`AcgErpClient.xcodeproj`) e script Universal Binary
+├── scripts/build-release.sh   # Impacchettatore release locale + checksum SHA256/SHA512
+├── .github/                   # Workflow CI/Release multipiattaforma & Issue Templates
+├── LICENSE                    # Apache License 2.0
+├── CODE_OF_CONDUCT.md         # Contributor Covenant v2.1
+├── SECURITY.md                # Coordinated Vulnerability Disclosure & postura crittografica
 └── CHANGELOG.md               # Storico versioni Keep a Changelog
 ```
 
@@ -62,93 +70,83 @@ Sistema gestionale aziendale open source in architettura **Client / Server** per
 
 ## Requisiti di Sistema
 
-### Componenti Web & Server Node.js (Compilazione ed Esecuzione Locale)
-- **Node.js** `>= 20` (raccomandato `22 LTS`) e **npm**. Docker **non è necessario** per compilare né per eseguire l'ERP.
-- Porta `3000` disponibile per l'avvio tramite `npm run dev` / `make run-local`.
-
-### Client Nativo PDL (`./client/`) e Server Rust (`./rust-server/`)
 - **Rust & Cargo** (`>= 1.78`, installabile tramite [rustup](https://rustup.rs/)).
 - **Linux**: `gcc`/`clang`, `make`, `install`, e toolchain standard POSIX.
-- **Windows**: Microsoft Visual Studio 2022 (workload *Sviluppo di applicazioni desktop con C++*) con linker MSVC e target Rust `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`.
-- **Apple macOS**: Xcode 15+ (Command Line Tools), `lipo` per pacchetti Universal Binary (`aarch64-apple-darwin` + `x86_64-apple-darwin`).
-- **Server Rust/MariaDB**: MariaDB `10.11+` / `11.x` e `gpg` (`GnuPG 2.x`) installati localmente o su host dedicato.
+- **Windows**: Microsoft Visual Studio 2022 (workload *Sviluppo di applicazioni desktop con C++*) con linker MSVC e target `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`.
+- **Apple macOS**: Xcode 15+ (Command Line Tools) e `lipo` per Universal Binary (`arm64` + `x86_64`).
+- **GnuPG (`gpg` 2.x)**: richiesto in produzione per cifrare i record OpenPGP a riposo.
+- **MariaDB 10.11+ / 11.x** *(opzionale)*: necessario solo se si sceglie `DATABASE_URL=mysql://...`; in modalità predefinita **Archivio Monolitico Locale** (`file://./data/acg-monolith-vault.dat`) non serve alcun database server esterno.
 
 ---
 
 ## Compilazione ed Esecuzione Locale (Senza Docker)
 
-L'intero gestionale è progettato per essere compilato, testato ed eseguito **direttamente in locale** senza containerizzazione:
+Tutto il sistema viene compilato ed eseguito direttamente sull'host in formato nativo, senza webserver e senza container obbligatori:
 
-### Modalità 1 — Sviluppo / Uso Rapido Node.js
-```sh
-npm install
-cp .env.example .env
-npm run dev          # Avvia frontend + backend su http://127.0.0.1:3000
-```
-
-### Modalità 2 — Compilazione Locale Standalone (Produzione Senza Docker)
-```sh
-npm install
-cp .env.example .env
-npm run build:all    # Compila UI (dist/) e server Node.js standalone (dist-server/server.mjs)
-npm run start:local  # Avvia il server compilato localmente su http://127.0.0.1:3000
-```
-Oppure tramite `configure` + `Makefile` (compila in automatico anche client PDL e server Rust se `cargo` è presente):
+### 1. Configurazione e Compilazione Completa
 ```sh
 ./configure --prefix=/usr/local --release
 make build-local
-make run-local
 ```
-Per installare sul sistema (`acg-erp-server` + asset web + eventuali binari nativi in `/usr/local/bin`):
+Vengono generati due binari monolitici standalone:
+- **`./rust-server/target/release/acg-server`** (Server monolitico su Socket IPC)
+- **`./client/target/release/acg-pdl`** (Client terminale monolitico PDL)
+
+Per installare nel sistema (`/usr/local/bin/acg-server` e `/usr/local/bin/acg-pdl`):
 ```sh
 sudo make install PREFIX=/usr/local
+```
+
+### 2. Avvio Rapido Locale su Unix Socket (Senza DB Esterno)
+Terminale 1 — Server monolitico:
+```sh
+cd rust-server
+cp .env.example .env
+# Impostare ACG_PDL_TOKEN (>=16 car.), BLIND_INDEX_HMAC_KEY (>=32 car.) e GPG_RECIPIENT
+# (oppure ACG_ALLOW_INSECURE_DEV=true solo in sviluppo locale isolato)
+make run
+```
+Terminale 2 — Client monolitico PDL:
+```sh
+cd client
+cp pdl-config.toml.example pdl-config.toml
+cargo run --release -- --socket unix:///tmp/acg-erp.sock --token "IL_TUO_ACG_PDL_TOKEN"
+```
+Verifica rapida connettività socket (exit code `0` = OK):
+```sh
+./client/target/release/acg-pdl --check --socket unix:///tmp/acg-erp.sock --token "IL_TUO_ACG_PDL_TOKEN"
 ```
 
 ---
 
 ## Uso Opzionale con Docker
 
-Docker è **un'opzione facoltativa** per chi preferisce il deployment in container isolati; non sostituisce la compilazione locale:
-
+Docker è **strettamente opzionale** ed espone esclusivamente la porta **TCP Socket 9443** (nessuna porta web/HTTP):
 ```sh
-# Avvio opzionale con Docker Compose (porta 3000, volume persistente acg_erp_data, non-root user)
-make docker-up
-
-# Oppure build manuale immagine
-docker build -t acg-erp-server:2.0.0 -f Dockerfile .
-docker run -d --name acg-erp-server -p 3000:3000 \
-  -e ADMIN_PASSCODE="LaTuaPasswordSicura!" \
-  -e CRYPTO_MASTER_KEY="ChiaveMasterAlmeno32ByteSegreti!" \
-  -v acg_erp_data:/app/data \
-  acg-erp-server:2.0.0
+make docker-up     # Avvia acg-server su tcp://0.0.0.0:9443 (+ MariaDB)
+make docker-down   # Arresta i container
 ```
+I client `acg-pdl` si collegano quindi con `--socket tcp://127.0.0.1:9443`.
 
 ---
 
-## Configurazione del Server e Password Amministratore
+## Configurazione del Server Monolitico (`acg-server`)
 
-Copiare `.env.example` in `.env` e valorizzare i segreti infrastrutturali:
-- `ADMIN_PASSCODE`: password amministratore (priorità massima, oppure file dedicato `config/admin.config.json` / claim al primo avvio).
-- `CRYPTO_MASTER_KEY`: chiave master (min. 32 caratteri) per il vault `AES-256-GCM` + `ML-KEM-768` (se assente, viene generata automaticamente e salvata in `data/acg-pqc-vault.json` con permessi `0600`).
-- `LOG_HMAC_KEY`: segreto dedicato opzionale per la catena `HMAC-SHA3-512` dei log audit.
-- `MAIL_SMTP_PASS`, `MAIL_OAUTH_CLIENT_SECRET`, `MAIL_OAUTH_REFRESH_TOKEN`: segreti opzionali iniziali per SMTP/OAuth2.
-
----
-
-## Compilazione con `configure` e `Makefile`
-
-```sh
-./configure --prefix=/usr/local --release
-make build-local   # Compila UI Web + Server Node.js (+ client/ e rust-server/ se Cargo presente)
-make run-local     # Avvia localmente il server Node.js compilato (senza Docker)
-make test          # Esegue i test unitari TypeScript (e Rust se disponibile)
-make lint          # Esegue tsc --noEmit
-make release       # Crea archivi release locali e checksum SHA256/SHA512
-```
+Variabili principali in `rust-server/.env`:
+- **`ACG_SOCKET_ADDR`**:
+  - Linux / macOS locale: `unix:///tmp/acg-erp.sock` (directory `0700`, file socket `0660`).
+  - Rete LAN / Windows / Docker: `tcp://127.0.0.1:9443` (o `tcp://0.0.0.0:9443`).
+  - Nota: eventuali URL `http://` o `https://` vengono rifiutati esplicitamente all'avvio (`CPF8033`).
+- **`DATABASE_URL`**:
+  - Predefinito monolitico autonomo: `file://./data/acg-monolith-vault.dat` (archivio locale atomico con permessi `0600`).
+  - Enterprise MariaDB: `mysql://acg_srv:PASS@127.0.0.1:3306/acg_erp?ssl-mode=REQUIRED`.
+- **`ACG_PDL_TOKEN`**: token di autenticazione condiviso obbligatorio (`>= 16` caratteri, politica fail-closed).
+- **`BLIND_INDEX_HMAC_KEY`**: chiave segreta obbligatoria (`>= 32` caratteri) per blind index e integrità `HMAC-SHA512`.
+- **`GPG_RECIPIENT` / `GPG_HOMEDIR` / `GPG_PASSPHRASE`**: chiave OpenPGP per cifratura a riposo `AES256/SHA512`.
 
 ---
 
-## Compilazione Client PDL (`./client/`) per Piattaforma
+## Compilazione Client PDL (`acg-pdl`) per Piattaforma
 
 ### Linux (Shell)
 ```sh
@@ -156,17 +154,18 @@ cd client/linux
 ./build-linux.sh --release
 ./install-linux.sh --prefix=/usr/local
 ```
-Per cross-compilazione ARM64: `./build-linux.sh --release --target=aarch64-unknown-linux-gnu`.
+Cross-compilazione ARM64: `./build-linux.sh --release --target=aarch64-unknown-linux-gnu`.
 
 ### Windows (Visual Studio 2022 / MSVC)
-Aprire **`client/windows/AcgErpClient.sln`** in **Visual Studio 2022** (`Release | x64` o `Release | ARM64`), oppure da *Developer Command Prompt for VS 2022*:
+Aprire **`client/windows/AcgErpClient.sln`** in **Visual Studio 2022** (`Release | x64` o `Release | ARM64`), oppure da *Developer Command Prompt*:
 ```bat
 cd client\windows
 build-windows.bat build Release x64
 ```
+Su Windows impostare `socket_addr = "tcp://INDIRIZZO_SERVER:9443"` in `%APPDATA%\ACG-ERP\pdl-config.toml`.
 
 ### Apple macOS (Xcode / Universal Binary)
-Aprire **`client/apple/AcgErpClient.xcodeproj`** in **Xcode** oppure generare il pacchetto Universal Binary (`arm64` + `x86_64`):
+Aprire **`client/apple/AcgErpClient.xcodeproj`** in **Xcode** oppure generare l'eseguibile Universal Binary (`arm64` + `x86_64`):
 ```sh
 cd client/apple
 ./build-macos.sh --release --universal
@@ -174,86 +173,51 @@ cd client/apple
 
 ---
 
-## Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)
+## Funzionalità Contabili & Tasti Funzione `F1`–`F12`
 
-### Compilazione ed Esecuzione Locale Nativa (Consigliata / Senza Docker)
-```sh
-cd rust-server
-cp .env.example .env
-# Applicare su MariaDB le migrazioni crates/server/migrations/001_init_mariadb.sql e 002_quantum_ready_sha512.sql
-./configure --prefix=/usr/local --release
-make build
-make test
-make run
-```
-Oppure dalla root del repository: `make server-rust` / `make run-rust-server`.
-
-### Esecuzione Opzionale via Docker
-```sh
-cd rust-server/deploy
-docker compose up -d --build
-```
+| Tasto Funzione | Schermata / Azione PDL (`acg-pdl`) |
+|---|---|
+| `F1` | Guida interattiva mappa completa tasti funzione `F1`–`F12` |
+| `F2` | Gestione Prima Nota e Partita Doppia (`WRKPNT`) |
+| `F3` | Menu Principale (o Esci dalla schermata Sign-On Socket) |
+| `F4` | Piano dei Conti e Saldi (o Test Connessione Socket RTT su Sign-On) |
+| `F5` | Sincronizzazione archivi dal server tramite Socket IPC (`REFRESH`) |
+| `F6` | Nuovo inserimento contestuale (Scrittura IVA / Movimento Magazzino / Partner SDI) |
+| `F7` | Gestione Magazzino e Giacenze al Costo Medio Ponderato OIC 13 (`WRKMAG`) |
+| `F8` | Anagrafica Fornitori/Clienti con controllo P.IVA / C.F. / SDI (o Salva Profilo PDL su Sign-On) |
+| `F9` | Apertura schermata Connessione PDL / Sign-On |
+| `F10` | Invio / Contabilizzazione form attivo o Saldo Partita Scadenzario |
+| `F11` | Bilancio CEE (Art. 2424/2425 C.C.) con quadratura e Liquidazione IVA D.P.R. 633/72 |
+| `F12` / `ESC` | Indietro / Annulla |
 
 ---
 
-## Funzionalità Principali & Tasti Funzione `F1`–`F12`
+## Sicurezza e Crittografia a Riposo
 
-| Opzione / Comando | Tasto Funzione | Modulo |
-|---|---|---|
-| `HELP` | `F1` | Guida interattiva tasti funzione e comandi rapidi |
-| `13` / `WRKLOG` | `F2` | Log Applicativo (`APP`) & Amministratori (`SYS_ADMIN`) con catena `SHA3-512` |
-| `0` / `GO MAIN` | `F3` | Menu Principale (o Prima Nota da Menu) |
-| `14` / `WRKMAIL` | `F4` | Comunicazioni Email SMTP (Plain/STARTTLS/SSL) e OAuth2 (`Microsoft 365`, `Google`, Custom) |
-| `REFRESH` | `F5` | Sincronizzazione archivi dal server |
-| `2` / `6` | `F6` | Nuovo inserimento contestuale (Scrittura / Articolo / Soggetto) |
-| `15` / `WRKREST` | `F7` | Integrazione REST API Esterna Prezzi & Codici Articoli/OEM (`GET/POST/PUT /api/external/v1/*`) |
-| `BARCODE` | `F8` | Lettore Barcode ottico / HID (Carico, Scarico, Ricerca istantanea) |
-| `16` / `SIMAUTO` | `F9` | Simulazione azienda *Autoricambi Italia* con codici OEM e compatibilità veicoli |
-| `17` / `NIS2` / `GDPR` / `PQC` | `F10` | Console Conformità NIS2, GDPR & Crittografia Quantum-Ready |
-| `11` / `WRKCFG` | `F11` | Motore Personalizzazione Ditta (P.IVA, Ragione Sociale, Banche multiple, Terminale, PDF) |
-| `9` / `WRKSDI` | `F12` | Indietro (o Fatture SDI / Reverse Charge / PDF da Menu) |
-
----
-
-## Crittografia Quantum-Ready
-
-- **Scambio Chiavi Ibrido (NIST FIPS 203)**: `ML-KEM-768` + `X25519` combinati via HKDF-SHA3-512 a protezione del key-wrapping locale (`PQC1:`).
-- **Firme Digitali Post-Quantistiche (NIST FIPS 204)**: `ML-DSA-65` con test live su `/api/crypto/pqc-self-test`.
-- **Cifratura Simmetrica & Digest (Grover 256-bit safe)**: `AES-256-GCM` per segreti SMTP/OAuth2/API, `SHA3-512` / `HMAC-SHA3-512` per audit log, token Bearer e hash API key; `HMAC-SHA512` (`CHAR(128)`) e OpenPGP `AES256/SHA512` su server Rust/MariaDB.
-- **Derivazione Password**: `scrypt` con parametro di costo `N=32768, r=8, p=1`.
-
----
-
-## Conformità NIS2 & GDPR (Reg. UE 2016/679)
-
-- **Direttiva NIS2 (UE 2022/2555 & D.Lgs. 138/2024)**: controllo continuo su 8 domini Art. 21 (accessi, audit log concatenato `SHA3-512`, crittografia PQC, continuità operativa con snapshot esportabile, sicurezza supply chain REST/SSRF) e prontezza segnalazioni CSIRT Art. 23 (`24h`/`72h`).
-- **GDPR**: Registro Trattamenti ex **Art. 30**, Data Portability JSON (**Art. 15/20**), Pseudonimizzazione deterministica SHA3-512 (**Art. 17**) rispettando la conservazione fiscale obbligatoria di 10 anni (**Art. 2220 C.C.**), Data Retention sweep (**Art. 5**) e Registro Data Breach (**Art. 33/34**).
+- **Zero Esposizione HTTP**: protocollo RPC binario privato `[u32 big-endian][JSON]` su Unix Domain Socket o TCP Socket con limite massimo frame `2 MiB` e timeout I/O `30s`.
+- **Verifica Identità PDL a Tempo Costante**: confronto token via `subtle::ConstantTimeEq` + normalizzazione identificativi `[A-Z0-9_-]{1,32}`.
+- **Crittografia a Riposo OpenPGP & HMAC-SHA512**: supporto chiavi GnuPG `AES-256` / `SHA-512` (incluse chiavi post-quantistiche Kyber/ML-KEM su GnuPG 2.5+), scritture atomiche file vault `0600`, pulizia RAII file temporanei (`TempFileGuard`) e blind index `HMAC-SHA512`.
 
 ---
 
 ## Release Multipiattaforma GitHub & Build Locale
 
-Per generare immediatamente i pacchetti di release locali verificabili (`release-artifacts/v2.0.0/`):
+Generazione pacchetti locali verificabili (`release-artifacts/v2.0.0/`):
 ```sh
 sh ./scripts/build-release.sh 2.0.0
 (cd release-artifacts/v2.0.0 && sha256sum -c SHA256SUMS.txt && sha512sum -c SHA512SUMS.txt)
 ```
-Vengono prodotti:
-- **`acg-erp-server-v2.0.0-web-node.tar.gz`**: bundle completo server Node.js/Express + UI compilata + `Dockerfile` / `docker-compose.yml` + configurazioni esempio.
-- **`acg-erp-native-sources-v2.0.0.tar.gz`**: pacchetto sorgenti pronti alla compilazione per Client PDL (`./client/`) e Server Rust (`./rust-server/`), oltre ai binari nativi se Cargo è installato sull'host.
-- **`RELEASE_NOTES.md`**, **`SHA256SUMS.txt`** e **`SHA512SUMS.txt`**.
-
-Creando un tag semantico `git tag v2.0.0 && git push origin v2.0.0`, il workflow `.github/workflows/release.yml` compila e pubblica automaticamente su GitHub Releases (con note estratte da `CHANGELOG.md` e `SHA256SUMS.txt` / `SHA512SUMS.txt`):
-- **Linux**: `x86_64` e `aarch64` (`acg-pdl` + `acg-server` `.tar.gz`)
-- **Windows**: `x64` e `ARM64` (`acg-pdl.exe` `.zip`)
-- **macOS**: Universal Binary `arm64 + x86_64` (`acg-pdl` `.tar.gz`)
-- **Server Web / Node.js**: bundle produzione `.tar.gz` + immagine Docker multi-arch su `ghcr.io`
+Creando un tag `git tag v2.0.0 && git push origin v2.0.0`, il workflow `.github/workflows/release.yml` compila e pubblica automaticamente:
+- **Linux (`x86_64` & `aarch64`)**: `acg-server` + `acg-pdl`
+- **Windows (`x64` & `ARM64`)**: `acg-server.exe` + `acg-pdl.exe`
+- **macOS (`arm64 + x86_64` Universal Binary)**: `acg-server` + `acg-pdl`
+- **Archivio sorgenti nativi locali** e **immagine Docker opzionale su Socket TCP 9443**.
 
 ---
 
-## Convenzioni Commit in Italiano, Licenza e Sicurezza
+## Convenzioni Commit in Italiano, Licenza e Contributi
 
-- **Tutti i messaggi di commit devono essere scritti in italiano** (es. `feat(sdi): ...`, `sicurezza(server): ...`, `build(locale): ...`). Eseguendo `./configure` vengono attivati automaticamente il template `.gitmessage` e l'hook `.githooks/commit-msg`. Consultare **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
-- Distribuito con licenza open source **[Apache License 2.0](./LICENSE)**.
-- La partecipazione alla community è regolata dal **[Codice di Condotta](./CODE_OF_CONDUCT.md)**.
-- Le segnalazioni di sicurezza devono seguire la procedura riservata descritta in **[SECURITY.md](./SECURITY.md)** (senza aprire issue pubbliche).
+- **Tutti i messaggi di commit devono essere scritti in italiano** (template `.gitmessage` e hook `.githooks/commit-msg` attivati automaticamente da `./configure`). Consultare **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
+- Licenza Open Source: **[Apache License 2.0](./LICENSE)**.
+- Codice di Condotta: **[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)**.
+- Segnalazioni Sicurezza: **[SECURITY.md](./SECURITY.md)**.

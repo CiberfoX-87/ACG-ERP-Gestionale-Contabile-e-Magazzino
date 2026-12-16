@@ -1,5 +1,5 @@
-# Workflow CI: compilazione locale, test automatici, sicurezza e verifica Docker opzionale
-name: CI - Compilazione Locale, Test, Sicurezza & Docker (Opzionale)
+# Workflow CI: compilazione locale binari monolitici Rust su Socket IPC, test automatici e Docker opzionale
+name: CI - Build Locale Monolitica Rust (Socket IPC), Test & Sicurezza
 
 on:
   push:
@@ -11,34 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  node-erp-ci:
-    name: Compilazione Locale Node.js / TypeScript & Test Sicurezza
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Installazione dipendenze Node.js
-        run: npm ci
-
-      - name: Verifica tipi TypeScript (lint)
-        run: npm run lint
-
-      - name: Esecuzione test unitari, SDI, CSV, GDPR, NIS2 & PQC
-        run: npm test
-
-      - name: Compilazione locale completa Web UI e Server Node.js
-        run: npm run build:all
-
-      - name: Verifica immagine Docker opzionale
-        run: docker build -t acg-erp-server:ci -f Dockerfile .
-
-  rust-client-and-server:
-    name: Compilazione Locale Client PDL (${{ matrix.os }}) & Server Rust
+  rust-monolith-ci:
+    name: Compilazione Locale Monolitica Rust (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -51,19 +25,30 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Verifica formattazione e Clippy (client PDL)
+      - name: Verifica formattazione, Clippy e test Socket Server Monolitico (rust-server)
+        working-directory: rust-server
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
+      - name: Verifica formattazione, Clippy e test Client Monolitico PDL (client)
         working-directory: client
         run: |
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
 
-      - name: Esecuzione test unitari client PDL
-        working-directory: client
-        run: cargo test --workspace
-
-      - name: Verifica compilazione locale server Rust (Linux)
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: rust-server
+      - name: Build release locale acg-server e acg-pdl
         run: |
-          cargo fmt --all -- --check
-          cargo check --workspace
+          cargo build --release --manifest-path rust-server/Cargo.toml --bin acg-server
+          cargo build --release --manifest-path client/Cargo.toml --bin acg-pdl
+
+  docker-optional-ci:
+    name: Verifica Immagine Docker Opzionale Server Socket
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build immagine Docker opzionale (acg-server su Socket TCP 9443)
+        run: docker build -t acg-server-monolith:ci -f rust-server/deploy/Dockerfile.server rust-server

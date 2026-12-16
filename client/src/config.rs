@@ -1,20 +1,20 @@
+//! Configurazione del client monolitico PDL (`acg-pdl`) per connessione diretta su Socket IPC.
+
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
 
+use acg_shared::{validate_socket_addr, DEFAULT_SOCKET_ADDR};
 use serde::{Deserialize, Serialize};
 
+/// Parametri di collegamento della Postazione di Lavoro (PDL) verso il server monolitico.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PdlConfig {
-    pub server_url: String,
+    pub socket_addr: String,
     pub workstation_id: String,
     pub user_id: String,
     #[serde(default)]
     pub auth_token: Option<String>,
-    #[serde(default)]
-    pub ca_cert_path: Option<String>,
-    #[serde(default)]
-    pub client_identity_pem: Option<String>,
     #[serde(default = "default_timeout")]
     pub timeout_secs: u64,
 }
@@ -23,6 +23,7 @@ fn default_timeout() -> u64 {
     15
 }
 
+/// Normalizza l'identificativo PDL o utente in `[A-Z0-9_-]{1,32}`.
 pub fn sanitize_pdl_identifier(raw: &str, fallback: &str) -> String {
     let clean: String = raw
         .trim()
@@ -38,26 +39,7 @@ pub fn sanitize_pdl_identifier(raw: &str, fallback: &str) -> String {
     }
 }
 
-pub fn validate_server_url(raw: &str) -> Result<String, String> {
-    let trimmed = raw.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return Err("CPF8030: Inserire l'URL del server ACG ERP (es. https://192.168.1.10:8443).".into());
-    }
-    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
-        return Err("CPF8032: L'URL del server contiene caratteri di controllo o spazi non ammessi.".into());
-    }
-    let after_scheme = trimmed
-        .strip_prefix("https://")
-        .or_else(|| trimmed.strip_prefix("http://"))
-        .ok_or_else(|| "CPF8033: L'URL del server deve iniziare con https:// oppure http://.".to_string())?;
-
-    let host = after_scheme.split('/').next().unwrap_or("");
-    if host.is_empty() || host.starts_with(':') {
-        return Err("CPF8034: Host del server non valido nell'URL.".into());
-    }
-    Ok(trimmed.to_string())
-}
-
+/// Rileva l'ID PDL predefinito derivandolo dal nome host della postazione.
 pub fn detect_default_workstation() -> String {
     let raw = hostname::get()
         .ok()
@@ -81,17 +63,16 @@ pub fn detect_default_workstation() -> String {
 impl Default for PdlConfig {
     fn default() -> Self {
         Self {
-            server_url: "http://127.0.0.1:8443".into(),
+            socket_addr: DEFAULT_SOCKET_ADDR.into(),
             workstation_id: detect_default_workstation(),
             user_id: "CONTAB01".into(),
             auth_token: None,
-            ca_cert_path: None,
-            client_identity_pem: None,
             timeout_secs: default_timeout(),
         }
     }
 }
 
+/// Percorso del file di profilo utente locale (permessi `0600` su sistemi POSIX).
 pub fn user_profile_path() -> PathBuf {
     if let Ok(appdata) = std::env::var("APPDATA") {
         return PathBuf::from(appdata)
@@ -107,19 +88,19 @@ pub fn user_profile_path() -> PathBuf {
     PathBuf::from("pdl-config.toml")
 }
 
+/// Elenco ordinato dei file configurazione esaminati all'avvio.
 pub fn candidate_config_paths() -> Vec<PathBuf> {
     let mut paths = vec![PathBuf::from("pdl-config.toml"), user_profile_path()];
     paths.push(PathBuf::from("/etc/acg-pdl/config.toml"));
     paths
 }
 
+/// Parametri passati da riga di comando per sovrascrivere la configurazione locale.
 pub struct CliOverrides {
-    pub server: Option<String>,
+    pub socket: Option<String>,
     pub workstation: Option<String>,
     pub user: Option<String>,
     pub token: Option<String>,
-    pub ca_cert: Option<String>,
-    pub identity: Option<String>,
     pub config: Option<PathBuf>,
 }
 
@@ -144,9 +125,9 @@ impl PdlConfig {
             }
         }
 
-        if let Ok(v) = std::env::var("ACG_SERVER_URL") {
+        if let Ok(v) = std::env::var("ACG_SOCKET_ADDR") {
             if !v.trim().is_empty() {
-                cfg.server_url = v;
+                cfg.socket_addr = v;
             }
         }
         if let Ok(v) = std::env::var("ACG_WORKSTATION") {
@@ -164,14 +145,9 @@ impl PdlConfig {
                 cfg.auth_token = Some(v);
             }
         }
-        if let Ok(v) = std::env::var("ACG_CA_CERT") {
-            if !v.trim().is_empty() {
-                cfg.ca_cert_path = Some(v);
-            }
-        }
 
-        if let Some(s) = overrides.server {
-            cfg.server_url = s;
+        if let Some(s) = overrides.socket {
+            cfg.socket_addr = s;
         }
         if let Some(w) = overrides.workstation {
             cfg.workstation_id = w;
@@ -182,17 +158,15 @@ impl PdlConfig {
         if let Some(t) = overrides.token {
             cfg.auth_token = Some(t);
         }
-        if let Some(ca) = overrides.ca_cert {
-            cfg.ca_cert_path = Some(ca);
-        }
-        if let Some(id) = overrides.identity {
-            cfg.client_identity_pem = Some(id);
-        }
 
-        cfg.server_url = cfg.server_url.trim().trim_end_matches('/').to_string();
+        cfg.socket_addr = cfg.socket_addr.trim().to_string();
         cfg.workstation_id = sanitize_pdl_identifier(&cfg.workstation_id, "PDL-0001");
         cfg.user_id = sanitize_pdl_identifier(&cfg.user_id, "CONTAB01");
         cfg
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        validate_socket_addr(&self.socket_addr).map(|_| ())
     }
 
     pub fn save_user_profile(&self) -> Result<PathBuf, String> {
@@ -232,5 +206,29 @@ impl PdlConfig {
         }
 
         Ok(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitizza_identificativi_pdl() {
+        assert_eq!(
+            sanitize_pdl_identifier(" pdl-auto_01\x1b[31m ", "PDL-0001"),
+            "PDL-AUTO_0131M"
+        );
+        assert_eq!(sanitize_pdl_identifier("   ", "PDL-0001"), "PDL-0001");
+    }
+
+    #[test]
+    fn rifiuta_url_web_nella_configurazione_socket() {
+        let mut cfg = PdlConfig::default();
+        cfg.socket_addr = "https://127.0.0.1:8443".into();
+        assert!(cfg.validate().is_err());
+
+        cfg.socket_addr = "tcp://127.0.0.1:9443".into();
+        assert!(cfg.validate().is_ok());
     }
 }

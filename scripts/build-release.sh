@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Impacchettatore release multipiattaforma per ACG ERP (Server Web/Node.js + Client PDL Nativo Rust + Server Rust)
+# Impacchettatore release multipiattaforma per ACG ERP — Architettura Monolitica Rust su Socket IPC
 set -eu
 
 VERSION="${1:-2.0.0}"
@@ -7,60 +7,45 @@ OUT_DIR="release-artifacts/v${VERSION}"
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
 
-echo "==> [1/5] Compilazione Web UI e bundle produzione Server Node.js..."
-npm run lint
-npm run build
-npx esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs
-
-WEB_STAGE="${OUT_DIR}/acg-erp-server-v${VERSION}-node-bundle"
-mkdir -p "${WEB_STAGE}/config" "${WEB_STAGE}/data"
-cp -R dist "${WEB_STAGE}/dist"
-cp -R dist-server "${WEB_STAGE}/dist-server"
-cp package.json Dockerfile docker-compose.yml .dockerignore LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md .env.example "${WEB_STAGE}/"
-if [ -f "package-lock.json" ]; then
-  cp package-lock.json "${WEB_STAGE}/"
-fi
-cp config/admin.config.example.json "${WEB_STAGE}/config/"
-
-tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-server-v${VERSION}-web-node.tar.gz" "acg-erp-server-v${VERSION}-node-bundle"
-rm -rf "${WEB_STAGE}"
-
-echo "==> [2/5] Impacchettamento sorgenti compilabili Client PDL e Server Rust (Linux / Windows / macOS)..."
+echo "==> [1/4] Impacchettamento sorgenti nativi completi (Server Monolitico Rust + Client PDL Socket)..."
 SRC_STAGE="${OUT_DIR}/acg-erp-native-sources-v${VERSION}"
 mkdir -p "${SRC_STAGE}"
 cp Makefile configure LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md "${SRC_STAGE}/"
-# Copia client/ e rust-server/ escludendo directory di build temporanee target/
+# Copia client/ e rust-server/ escludendo directory di compilazione temporanee target/
 tar --exclude='target' --exclude='*.log' -cf - client rust-server | tar -xf - -C "${SRC_STAGE}"
 tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-native-sources-v${VERSION}.tar.gz" "acg-erp-native-sources-v${VERSION}"
 rm -rf "${SRC_STAGE}"
 
-echo "==> [3/5] Compilazione binari nativi Rust (se toolchain Cargo presente su questo host)..."
+echo "==> [2/4] Compilazione binari monolitici Rust e test Socket IPC (se Cargo presente sull'host)..."
 if command -v cargo >/dev/null 2>&1; then
+  (cd rust-server && cargo test --workspace)
+  (cd client && cargo test --workspace)
+
   OS_NAME="$(uname -s | tr '[:upper:]' '[:lower:]')"
   ARCH_NAME="$(uname -m)"
-  BIN_STAGE="${OUT_DIR}/acg-erp-native-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
+  BIN_STAGE="${OUT_DIR}/acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
   mkdir -p "${BIN_STAGE}"
 
-  (cd client && cargo build --release)
+  (cd rust-server && cargo build --release --bin acg-server)
+  (cd client && cargo build --release --bin acg-pdl)
+
+  if [ -f "rust-server/target/release/acg-server" ]; then
+    cp "rust-server/target/release/acg-server" "${BIN_STAGE}/"
+  fi
   if [ -f "client/target/release/acg-pdl" ]; then
     cp "client/target/release/acg-pdl" "${BIN_STAGE}/"
   fi
-  cp client/pdl-config.toml.example README.md CHANGELOG.md LICENSE "${BIN_STAGE}/"
+  cp rust-server/.env.example client/pdl-config.toml.example README.md CHANGELOG.md LICENSE "${BIN_STAGE}/"
 
-  if (cd rust-server && cargo build --release --bin acg-server); then
-    if [ -f "rust-server/target/release/acg-server" ]; then
-      cp "rust-server/target/release/acg-server" "${BIN_STAGE}/"
-    fi
-  fi
-
-  tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-native-v${VERSION}-${OS_NAME}-${ARCH_NAME}.tar.gz" "acg-erp-native-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
+  tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}.tar.gz" "acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
   rm -rf "${BIN_STAGE}"
 else
   echo "    Nota: toolchain Cargo non presente su questo host; incluso pacchetto sorgenti nativi multi-piattaforma."
 fi
 
-echo "==> [4/5] Estrazione note di rilascio da CHANGELOG.md..."
-node -e '
+echo "==> [3/4] Estrazione note di rilascio da CHANGELOG.md..."
+if command -v node >/dev/null 2>&1; then
+  node -e '
 const fs = require("fs");
 const ver = process.argv[1];
 const out = process.argv[2];
@@ -72,8 +57,15 @@ const header = `# ACG ERP v${ver} — Note di Rilascio\n\n`;
 const body = m ? m[0].trim() : `Rilascio v${ver} — consultare CHANGELOG.md.`;
 fs.writeFileSync(out, header + body + "\n", "utf8");
 ' "${VERSION}" "${OUT_DIR}/RELEASE_NOTES.md"
+else
+  awk -v ver="${VERSION}" '
+    $0 ~ "^## \\[" ver "\\]" { found=1; print; next }
+    found && /^## \[/ { exit }
+    found { print }
+  ' CHANGELOG.md > "${OUT_DIR}/RELEASE_NOTES.md"
+fi
 
-echo "==> [5/5] Generazione checksum SHA256 e SHA512 e riepilogo artefatti..."
+echo "==> [4/4] Generazione checksum SHA256 e SHA512 e riepilogo artefatti..."
 (
   cd "${OUT_DIR}"
   FILES_TO_HASH=$(ls -1 *.tar.gz *.zip RELEASE_NOTES.md 2>/dev/null || true)
@@ -88,5 +80,5 @@ echo "==> [5/5] Generazione checksum SHA256 e SHA512 e riepilogo artefatti..."
   fi
 )
 
-echo "==> Artefatti di release pronti in ${OUT_DIR}:"
+echo "==> Artefatti di release monolitici pronti in ${OUT_DIR}:"
 ls -lh "${OUT_DIR}"

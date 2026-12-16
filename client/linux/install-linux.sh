@@ -48,7 +48,7 @@ if [ -z "${DESTDIR}" ] && [ -n "${HOME:-}" ]; then
   install -d -m 0700 "${CFG_DIR}"
   if [ ! -f "${CFG_FILE}" ]; then
     install -m 0600 "${CLIENT_DIR}/pdl-config.toml.example" "${CFG_FILE}"
-    echo "Creato profilo iniziale in ${CFG_FILE} (permessi 0600). Aggiornare server_url e auth_token."
+    echo "Creato profilo iniziale in ${CFG_FILE} (permessi 0600). Aggiornare socket_addr e auth_token."
   fi
 
   install -d -m 0755 "${APP_DIR}"

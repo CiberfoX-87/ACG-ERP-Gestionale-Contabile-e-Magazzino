@@ -64,6 +64,7 @@
     <None Include="..\crates\shared\Cargo.toml" />
     <None Include="..\crates\shared\src\lib.rs" />
     <None Include="..\crates\shared\src\models.rs" />
+    <None Include="..\crates\shared\src\protocol.rs" />
     <None Include="..\crates\shared\src\compliance.rs" />
     <None Include="..\crates\shared\src\engine.rs" />
     <None Include="..\crates\shared\src\seed.rs" />

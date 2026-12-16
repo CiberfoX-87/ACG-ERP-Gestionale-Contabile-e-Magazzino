@@ -7,12 +7,13 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
 ## [2.0.0] - 2026-12-16
 
 ### Aggiunto
-- **Crittografia Quantum-Ready (NIST FIPS 203 / FIPS 204)**:
-  - Introdotto modulo `server/quantumCrypto.ts` (`@noble/post-quantum`) con scambio chiavi ibrido **ML-KEM-768 + X25519** + cifratura autenticata **AES-256-GCM** e firme digitali post-quantistiche **ML-DSA-65**.
-  - Vault locale `data/acg-pqc-vault.json` (permessi `0600`) con supporto a `CRYPTO_MASTER_KEY` esterna ed endpoint live `/api/crypto/status` e `/api/crypto/pqc-self-test`.
-  - Migrazione hashing a **SHA3-512 / HMAC-SHA3-512** (margine di sicurezza post-quantistico 256-bit) su catena di audit, token sessione amministratore e API key esterne.
-  - Rafforzamento derivazione password `scrypt` (`N=32768, r=8, p=1`) con retrocompatibilità sugli hash di configurazione esistenti.
-  - Aggiornamento server Rust/MariaDB (`rust-server/`): blind index `HMAC-SHA512` (`migrations/002_quantum_ready_sha512.sql` con colonne `CHAR(128)`) e OpenPGP `--cipher-algo AES256 --digest-algo SHA512`.
+- **Architettura Monolitica Rust su Socket IPC Nativo (`rust-server/` & `client/` — Zero Webserver)**:
+  - **Protocollo Socket Binario Condiviso (`crates/shared/src/protocol.rs`)**: framing deterministico `[u32 big-endian][JSON UTF-8]` con tetto anti-DoS/OOM (`MAX_SOCKET_FRAME_BYTES = 2 MiB`), timeout I/O `30s` e validazione stretta indirizzi `unix://` / `tcp://` (con rifiuto esplicito di schemi `http://` / `https://`).
+  - **Server Monolitico Rust (`acg-server`)**: rimossi `axum`, `tower-http` e ogni rotta REST/HTTP; il binario ascolta nativamente su Unix Domain Socket (`unix:///tmp/acg-erp.sock`, permessi `0660`) o TCP Socket (`tcp://127.0.0.1:9443`) con verifica token PDL a tempo costante (`subtle::ConstantTimeEq`).
+  - **Persistenza Monolitica Autonoma (`LocalMonolithRepository`)**: aggiunto backend su singolo file vault locale atomico (`0600`) cifrato GnuPG / sigillato `HMAC-SHA512` accanto al backend enterprise MariaDB (`sqlx`), rendendo `acg-server` eseguibile come monolite autonomo senza DB esterno.
+  - **Client Terminale Monolitico PDL (`acg-pdl`)**: rimossi `reqwest` e `urlencoding`; connessione diretta tramite `std::net::TcpStream` e `std::os::unix::net::UnixStream`, configurazione `socket_addr` su `pdl-config.toml.example`, schermata Sign-On aggiornata e flag CLI `--socket`.
+- **Crittografia Quantum-Ready & OpenPGP a Riposo**:
+  - Aggiornamento server Rust (`rust-server/`): blind index `HMAC-SHA512` (`migrations/002_quantum_ready_sha512.sql` con colonne `CHAR(128)`), sigillo `HMAC-SHA512` sul vault monolitico e OpenPGP `--cipher-algo AES256 --digest-algo SHA512` (supporto PQC GnuPG 2.5+).
 - **Conformità GDPR (Reg. UE 2016/679) — Modulo `server/gdprCompliance.ts`**:
   - Registro dei Trattamenti ex **Art. 30** e valutazione automatica a punteggio su 8 controlli tecnici e organizzativi.
   - Esercizio diritti interessato: pacchetto esportazione portabilità JSON (**Art. 15 / 20**) e pseudonimizzazione deterministica SHA3-512 (**Art. 17**) con salvaguardia dell'integrità contabile decennale ex **Art. 2220 C.C.**

@@ -19,11 +19,11 @@ DESTDIR     ?=
 all: build
 
 help:
-	@echo "Target disponibili per Server Rust nativo (esecuzione locale senza Docker):"
+	@echo "Target disponibili per Server Monolitico Rust su Socket IPC (esecuzione locale senza Docker):"
 	@echo "  make build      - Compila acg-server secondo config.mk (predefinito: release)"
 	@echo "  make debug      - Compila in modalita' debug"
 	@echo "  make release    - Compila in modalita' release"
-	@echo "  make test       - Esegue i test unitari Rust del workspace server"
+	@echo "  make test       - Esegue i test unitari e integrazione Socket IPC del workspace server"
 	@echo "  make check      - Verifica la compilazione senza generare l'eseguibile"
 	@echo "  make fmt        - Verifica formattazione codice (cargo fmt --check)"
 	@echo "  make clippy     - Analisi statica con cargo clippy"

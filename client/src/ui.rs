@@ -63,21 +63,22 @@ fn render_header(frame: &mut Frame, area: Rect, app: &App) {
     let line2 = if let Some(state) = app.state_ref() {
         Line::from(Span::styled(
             format!(
-                " Ditta: {} (P.IVA {})  |  PDL: {}  Utente: {}  DB: MariaDB+GPG",
+                " Ditta: {} (P.IVA {})  |  PDL: {}  Utente: {}  Engine: {}",
                 state.company.ragione_sociale,
                 state.company.partita_iva,
                 app.session.workstation,
-                app.session.user
+                app.session.user,
+                app.session.db_engine
             ),
             Style::default().fg(PHOSPHOR_GREEN),
         ))
     } else {
         Line::from(Span::styled(
             format!(
-                " Stato: DISCONNESSO  |  PDL locale: {}  Utente: {}  Target: {}",
+                " Stato: DISCONNESSO  |  PDL locale: {}  Utente: {}  Socket: {}",
                 app.signon_form.workstation_id,
                 app.signon_form.user_id,
-                app.signon_form.server_url
+                app.signon_form.socket_addr
             ),
             Style::default().fg(PHOSPHOR_AMBER),
         ))
@@ -167,11 +168,6 @@ fn render_signon(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         "*".repeat(f.auth_token.chars().count().min(36))
     };
-    let ca_display = if f.ca_cert_path.is_empty() {
-        "(CA di sistema / HTTP LAN)".to_string()
-    } else {
-        f.ca_cert_path.clone()
-    };
 
     let field_line = |idx: usize, label: &str, val: &str| {
         let style = if f.active_field == idx {
@@ -197,26 +193,25 @@ fn render_signon(frame: &mut Frame, area: Rect, app: &App) {
                 .add_modifier(Modifier::BOLD),
         )),
         Line::from(Span::styled(
-            "   Sistema Server : Rust Axum + MariaDB/MySQL (Cifratura OpenPGP GnuPG)",
+            "   Sistema Server : Rust Monolith Server (Socket IPC + Cifratura OpenPGP GnuPG)",
             Style::default().fg(PHOSPHOR_GREEN),
         )),
         Line::from(Span::styled(
-            "   Sottosistema   : CONTAB / Connessione TLS + Bearer Auth",
+            "   Sottosistema   : CONTAB / Protocollo Frame Binario Nativo (unix:// o tcp://)",
             Style::default().fg(PHOSPHOR_GREEN),
         )),
         Line::from(""),
-        field_line(0, "URL Server (HTTPS/HTTP)", &f.server_url),
+        field_line(0, "Socket Server (unix/tcp)", &f.socket_addr),
         field_line(1, "ID Postazione PDL", &f.workstation_id),
         field_line(2, "Utente Contabile", &f.user_id),
         field_line(3, "Token Chiave PDL", &masked_token),
-        field_line(4, "Certificato CA (.pem)", &ca_display),
         Line::from(""),
         Line::from(Span::styled(
             "   Istruzioni: TAB / Frecce Su-Giu = seleziona campo   |   INVIO / F10 = Connetti",
             Style::default().fg(PHOSPHOR_AMBER),
         )),
         Line::from(Span::styled(
-            "   F4 = Test Connessione Server   |   F8 = Salva Profilo PDL locale (0600)",
+            "   F4 = Test Connessione Socket   |   F8 = Salva Profilo PDL locale (0600)",
             Style::default().fg(PHOSPHOR_CYAN),
         )),
     ];

@@ -1,34 +1,32 @@
 #!/usr/bin/env sh
-# Configuratore principale repository ACG ERP (Compilazione Locale Web/Server Node + Client PDL + Server Rust; Docker opzionale)
+# Configuratore principale repository ACG ERP (Server Monolitico Rust su Socket IPC + Client Monolitico PDL)
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 PREFIX="/usr/local"
 PROFILE="release"
 TARGET=""
-WITH_RUST_SERVER="auto"
+WITH_RUST_SERVER="yes"
 
 usage() {
   cat <<'EOF'
 Uso: ./configure [OPZIONI]
 
-Configura la compilazione locale nativa completa di ACG ERP senza dipendere da Docker:
-  - Interfaccia Web (Vite/React) + Server Node.js/Express (esbuild)
-  - Client terminale nativo PDL (./client/)
-  - Server nativo Rust + MariaDB + GnuPG (./rust-server/)
+Configura la compilazione locale nativa completa di ACG ERP in architettura monolitica Rust su Socket IPC (senza webserver, senza Docker):
+  - Server monolitico Rust su Unix/TCP Socket (./rust-server/ -> acg-server)
+  - Client terminale monolitico PDL su Socket (./client/ -> acg-pdl)
 
 Opzioni:
   --prefix=DIR          Directory di installazione (predefinita: /usr/local)
   --release             Profilo ottimizzato release (predefinito)
   --debug               Profilo debug
-  --target=TRIPLE       Target Rust per il client PDL
-  --with-rust-server    Abilita esplicitamente la configurazione di rust-server/
-  --without-rust-server Disabilita la configurazione automatica di rust-server/
+  --target=TRIPLE       Target Rust per client e server
+  --with-rust-server    Abilita configurazione di rust-server/ (predefinito)
+  --without-rust-server Disabilita configurazione automatica di rust-server/
   -h, --help            Mostra questo messaggio di aiuto
 EOF
 }
 
-# Conserva gli argomenti da inoltrare ai sottoconfiguratori client/ e rust-server/
 for arg in "$@"; do
   case "$arg" in
     --prefix=*)
@@ -64,12 +62,12 @@ case "$PREFIX" in
 esac
 
 HOST_OS="$(uname -s 2>/dev/null || echo Unknown)"
-NODE_BIN="$(command -v node 2>/dev/null || true)"
-NPM_BIN="$(command -v npm 2>/dev/null || true)"
-NPX_BIN="$(command -v npx 2>/dev/null || true)"
 CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
 RUSTC_BIN="$(command -v rustc 2>/dev/null || true)"
 DOCKER_BIN="$(command -v docker 2>/dev/null || true)"
+NODE_BIN="$(command -v node 2>/dev/null || true)"
+NPM_BIN="$(command -v npm 2>/dev/null || true)"
+NPX_BIN="$(command -v npx 2>/dev/null || true)"
 
 cat > "${SCRIPT_DIR}/config.mk" <<EOF
 # Generato automaticamente da ./configure - non modificare manualmente
@@ -77,16 +75,16 @@ PREFIX := ${PREFIX}
 PROFILE := ${PROFILE}
 TARGET := ${TARGET}
 HOST_OS := ${HOST_OS}
-NODE := ${NODE_BIN}
-NPM := ${NPM_BIN}
-NPX := ${NPX_BIN}
 CARGO := ${CARGO_BIN}
 RUSTC := ${RUSTC_BIN}
 DOCKER := ${DOCKER_BIN}
+NODE := ${NODE_BIN}
+NPM := ${NPM_BIN}
+NPX := ${NPX_BIN}
 WITH_RUST_SERVER := ${WITH_RUST_SERVER}
 EOF
 
-# Se il repository Git locale e' presente, attiva automaticamente template e hook commit in italiano
+# Attivazione automatica template e hook Git per messaggi di commit in italiano
 if [ -d "${SCRIPT_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
   if [ -f "${SCRIPT_DIR}/.gitmessage" ]; then
     git -C "${SCRIPT_DIR}" config commit.template .gitmessage || true
@@ -97,12 +95,10 @@ if [ -d "${SCRIPT_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
   fi
 fi
 
-echo "Configurazione compilazione locale ACG ERP completata:"
+echo "Configurazione compilazione locale ACG ERP (Monolith Rust Socket) completata:"
 echo "  Sistema host   : ${HOST_OS}"
-echo "  Node.js        : ${NODE_BIN:-NON TROVATO}"
-echo "  npm            : ${NPM_BIN:-NON TROVATO}"
-echo "  Cargo / Rustc  : ${CARGO_BIN:-NON TROVATO (client/ e rust-server/ richiedono Rust)}"
-echo "  Docker         : ${DOCKER_BIN:-non rilevato [opzionale, non necessario per compilazione/avvio locale]}"
+echo "  Cargo / Rustc  : ${CARGO_BIN:-NON TROVATO (installare rustup.rs per compilare acg-server e acg-pdl)}"
+echo "  Docker         : ${DOCKER_BIN:-non rilevato [opzionale, non necessario]}"
 echo "  File creato    : ${SCRIPT_DIR}/config.mk"
 echo ""
 

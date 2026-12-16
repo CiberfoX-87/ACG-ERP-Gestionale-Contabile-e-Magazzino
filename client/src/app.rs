@@ -1,12 +1,12 @@
 use acg_shared::{
-    round_currency, AccountingState, CreateScheduleSpec, JournalCausal, JournalLine,
-    MovementType, PartnerRole, PaymentMethod, PaymentTerms, PostJournalRequest,
+    round_currency, validate_socket_addr, AccountingState, CreateScheduleSpec, JournalCausal,
+    JournalLine, MovementType, PartnerRole, PaymentMethod, PaymentTerms, PostJournalRequest,
     RegisterMovementRequest, SessionMeta, UpsertPartnerRequest, REFERENCE_TODAY,
 };
 use crossterm::event::{KeyCode, KeyEvent};
 
 use crate::api_client::AcgRpcClient;
-use crate::config::{sanitize_pdl_identifier, validate_server_url, PdlConfig};
+use crate::config::{sanitize_pdl_identifier, PdlConfig};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenId {
@@ -60,28 +60,26 @@ impl ScreenId {
 #[derive(Debug, Clone)]
 pub struct SignOnForm {
     pub active_field: usize,
-    pub server_url: String,
+    pub socket_addr: String,
     pub workstation_id: String,
     pub user_id: String,
     pub auth_token: String,
-    pub ca_cert_path: String,
 }
 
 impl SignOnForm {
     pub fn from_config(cfg: &PdlConfig) -> Self {
         Self {
             active_field: 0,
-            server_url: cfg.server_url.clone(),
+            socket_addr: cfg.socket_addr.clone(),
             workstation_id: cfg.workstation_id.clone(),
             user_id: cfg.user_id.clone(),
             auth_token: cfg.auth_token.clone().unwrap_or_default(),
-            ca_cert_path: cfg.ca_cert_path.clone().unwrap_or_default(),
         }
     }
 
     pub fn to_config(&self, base: &PdlConfig) -> PdlConfig {
         PdlConfig {
-            server_url: self.server_url.trim().trim_end_matches('/').to_string(),
+            socket_addr: self.socket_addr.trim().to_string(),
             workstation_id: sanitize_pdl_identifier(&self.workstation_id, ""),
             user_id: sanitize_pdl_identifier(&self.user_id, ""),
             auth_token: if self.auth_token.trim().is_empty() {
@@ -89,12 +87,6 @@ impl SignOnForm {
             } else {
                 Some(self.auth_token.trim().to_string())
             },
-            ca_cert_path: if self.ca_cert_path.trim().is_empty() {
-                None
-            } else {
-                Some(self.ca_cert_path.trim().to_string())
-            },
-            client_identity_pem: base.client_identity_pem.clone(),
             timeout_secs: base.timeout_secs,
         }
     }
@@ -195,11 +187,11 @@ impl App {
     pub fn bootstrap(client: AcgRpcClient, force_signon: bool) -> Self {
         let cfg = client.config().clone();
         let placeholder_session = SessionMeta {
-            system_name: "ACG ERP SERVER (Rust)".into(),
+            system_name: "ACG ERP MONOLITH (Rust Socket)".into(),
             subsystem: "CONTAB".into(),
             workstation: cfg.workstation_id.clone(),
             user: cfg.user_id.clone(),
-            db_engine: "MariaDB / MySQL InnoDB".into(),
+            db_engine: "Archivio Monolitico / MariaDB".into(),
             encryption: "GnuPG OpenPGP".into(),
             server_time: String::new(),
         };
@@ -405,7 +397,7 @@ impl App {
             }
             KeyCode::Down => {
                 if self.screen == ScreenId::SignOn {
-                    self.signon_form.active_field = (self.signon_form.active_field + 1) % 5;
+                    self.signon_form.active_field = (self.signon_form.active_field + 1) % 4;
                 } else {
                     let max = self.current_table_len();
                     if max > 0 && self.selected_row + 1 < max {
@@ -438,7 +430,7 @@ impl App {
     fn cycle_form_field(&mut self) {
         match self.screen {
             ScreenId::SignOn => {
-                self.signon_form.active_field = (self.signon_form.active_field + 1) % 5;
+                self.signon_form.active_field = (self.signon_form.active_field + 1) % 4;
             }
             ScreenId::NuovaScrittura => {
                 self.journal_form.active_field = (self.journal_form.active_field + 1) % 6;
@@ -457,7 +449,7 @@ impl App {
         match self.screen {
             ScreenId::SignOn => match self.signon_form.active_field {
                 0 => {
-                    self.signon_form.server_url.pop();
+                    self.signon_form.socket_addr.pop();
                 }
                 1 => {
                     self.signon_form.workstation_id.pop();
@@ -467,9 +459,6 @@ impl App {
                 }
                 3 => {
                     self.signon_form.auth_token.pop();
-                }
-                4 => {
-                    self.signon_form.ca_cert_path.pop();
                 }
                 _ => {}
             },
@@ -524,11 +513,10 @@ impl App {
     fn handle_char(&mut self, c: char) {
         match self.screen {
             ScreenId::SignOn => match self.signon_form.active_field {
-                0 => self.signon_form.server_url.push(c),
+                0 => self.signon_form.socket_addr.push(c),
                 1 => self.signon_form.workstation_id.push(c.to_ascii_uppercase()),
                 2 => self.signon_form.user_id.push(c.to_ascii_uppercase()),
                 3 => self.signon_form.auth_token.push(c),
-                4 => self.signon_form.ca_cert_path.push(c),
                 _ => {}
             },
             ScreenId::NuovaScrittura => match self.journal_form.active_field {
@@ -603,8 +591,8 @@ impl App {
     }
 
     fn apply_signon_config(&mut self) -> Result<(), String> {
-        let mut next = self.signon_form.to_config(self.client.config());
-        next.server_url = validate_server_url(&next.server_url)?;
+        let next = self.signon_form.to_config(self.client.config());
+        validate_socket_addr(&next.socket_addr)?;
         if next.workstation_id.is_empty() || next.user_id.is_empty() {
             return Err("CPF8031: ID Postazione PDL e Utente sono obbligatori.".into());
         }

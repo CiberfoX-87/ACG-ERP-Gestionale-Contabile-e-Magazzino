@@ -2,10 +2,10 @@
 
 ## Versioni Supportate
 
-| Versione | Stato Supporto | Crittografia & Conformità |
+| Versione | Stato Supporto | Architettura & Crittografia |
 |---|---|---|
-| `2.0.x` | Attivamente supportata | Quantum-Ready (`ML-KEM-768` + `X25519` + `ML-DSA-65` + `AES-256-GCM` + `SHA3-512` + `scrypt N=32768`), NIS2, GDPR |
-| `1.7.x` | Solo correzioni critiche | Hardening base (`SHA-256` / `scrypt`) — consigliato aggiornamento a `2.0.x` |
+| `2.0.x` | Attivamente supportata | Monoliti Rust su Socket IPC (`unix://` / `tcp://`), `OpenPGP AES256/SHA512`, `HMAC-SHA512`, fail-closed `ACG_PDL_TOKEN` |
+| `1.7.x` | Fine supporto consigliato aggiornamento | Architettura precedente — aggiornare a `2.0.x` (Socket IPC senza webserver) |
 | `< 1.7` | Non supportata | Aggiornare a `2.0.x` |
 
 ## Segnalazione Vulnerabilità (Coordinated Disclosure)
@@ -14,19 +14,22 @@
 
 Per segnalare una vulnerabilità in modo riservato:
 1. Accedere alla scheda **Security** del repository GitHub e selezionare **Report a vulnerability** (*GitHub Private Vulnerability Reporting*).
-2. Includere una descrizione tecnica chiara, i passaggi minimi per riprodurre il problema (PoC non distruttiva), la componente interessata (`server/`, `src/`, `client/`, `rust-server/`, `Dockerfile`) e l'impatto stimato.
+2. Includere una descrizione tecnica chiara, i passaggi minimi per riprodurre il problema (PoC non distruttiva), la componente interessata (`rust-server/`, `client/`, `crates/shared/`, packaging) e l'impatto stimato.
 
 ### Tempi di Risposta (Allineamento NIS2 Art. 23 & GDPR Art. 33)
 - **Entro 24 ore**: presa in carico e conferma ricezione (allerta precoce CSIRT interna).
 - **Entro 72 ore**: valutazione preliminare dell'impatto, classificazione severità e notifica Eventuali Data Breach ex Art. 33 GDPR.
 - **Entro 14 giorni**: rilascio della patch di sicurezza o piano di mitigazione concordato con il segnalante.
 
-## Postura Crittografica e Architetturale
-- **Post-Quantum Cryptography (NIST FIPS 203 / FIPS 204)**:
-  - Scambio chiavi ibrido `ML-KEM-768` + `X25519` + `AES-256-GCM` con `HKDF/SHA3-512` per il vault locale (`PQC1:`).
-  - Firme digitali post-quantistiche `ML-DSA-65` verificabili tramite `/api/crypto/pqc-self-test`.
-  - Digest e concatenazione log tamper-evident `SHA3-512` / `HMAC-SHA3-512` (margine post-quantistico 256-bit contro algoritmo di Grover).
-  - Derivazione password amministratore `scrypt (N=32768, r=8, p=1)` con blocco anti brute-force (`CPF9108`, 5 tentativi / 60s).
-  - Server Rust/MariaDB con blind index `HMAC-SHA512` (`CHAR(128)`) e cifratura OpenPGP `AES256` / `SHA512`.
-- **Anti-SSRF & Path Confinement**: validazione host privati/loopback e blocco redirect 3xx su endpoint OAuth2/REST; isolamento filesystem su upload CSV e blocco file interni/`.env*`/`release-artifacts`/`.git*` sul server statico.
-- **Controlli Accessi, Input & Fail-Closed**: esportazione portabilità GDPR Art. 20 protetta da autenticazione Bearer amministratore; prevenzione prototype pollution (`__proto__`/`constructor`/`prototype`) in parsing CSV e mappature REST; neutralizzazione formule negli export CSV contabili; politica fail-closed su `ACG_PDL_TOKEN` (>= 16 caratteri) e pulizia automatica RAII dei file temporanei cifrati GPG nel server Rust, applicati uniformemente sia in esecuzione locale nativa (`npm run start:local` / `make run-local` / `make run-rust-server`) sia nel deployment Docker opzionale.
+## Postura Crittografica e Sicurezza Socket IPC
+- **Eliminazione Completa del Webserver**: né il server (`acg-server`) né il client (`acg-pdl`) espongono o interrogano endpoint HTTP/REST; la superficie d'attacco web (XSS, CSRF, CORS, SSRF browser, header HTTP spoofing) è azzerata per progettazione.
+- **Protocollo Binario Bounded sul Socket**:
+  - Framing `[u32 big-endian][JSON UTF-8]` con limite rigoroso `MAX_SOCKET_FRAME_BYTES = 2 MiB` e timeout I/O (`30s`) per prevenire esaurimento memoria (DoS/OOM) e connessioni lente bloccate.
+  - Validazione stretta degli indirizzi `unix://` (prevenzione `..`, directory socket `0700`, permessi socket `0660`) e `tcp://host:porta`, con rifiuto esplicito di `http://` / `https://`.
+- **Autenticazione Fail-Closed a Tempo Costante**:
+  - `ACG_PDL_TOKEN` obbligatorio (>= 16 caratteri) confrontato con `subtle::ConstantTimeEq` su ogni richiesta RPC dati/scrittura.
+  - Sanitizzazione degli identificativi PDL/utente (`[A-Z0-9_-]{1,32}`) per bloccare injection ANSI sui terminali.
+- **Protezione Dati a Riposo (Quantum-Ready Symmetric/Hash Margin)**:
+  - Cifratura OpenPGP `AES-256` + `SHA-512` tramite GnuPG (con supporto chiavi post-quantistiche Kyber/ML-KEM su GnuPG >= 2.5) per l'archivio monolitico locale (scritture atomiche con file `0600`) e per MariaDB.
+  - Blind index e sigillo integrità `HMAC-SHA512` (margine 256-bit contro algoritmo di Grover), chiave segreta obbligatoria >= 32 byte, query parametrizzate (`sqlx`) e pulizia RAII garantita dei file temporanei cifrati (`TempFileGuard`).
+- **Privacy Errori**: i dettagli infrastrutturali (DB/GPG/filesystem) vengono registrati solo nei log server e mai restituiti sui frame socket verso il client PDL.

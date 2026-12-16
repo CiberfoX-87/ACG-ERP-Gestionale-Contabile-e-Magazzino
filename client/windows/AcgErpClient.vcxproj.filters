@@ -39,6 +39,9 @@
     <None Include="..\crates\shared\src\models.rs">
       <Filter>Shared Crate</Filter>
     </None>
+    <None Include="..\crates\shared\src\protocol.rs">
+      <Filter>Shared Crate</Filter>
+    </None>
     <None Include="..\crates\shared\src\compliance.rs">
       <Filter>Shared Crate</Filter>
     </None>
