@@ -73,7 +73,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
   const [movPartnerId, setMovPartnerId] = useState('');
   const [movNote, setMovNote] = useState('');
 
-  // New Item form
+  // Modulo creazione nuovo articolo magazzino
   const [sku, setSku] = useState('');
   const [barcode, setBarcode] = useState('');
   const [itemName, setItemName] = useState('');
@@ -651,7 +651,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Top OIC 13 Valuation Strip */}
+      {/* Barra superiore valorizzazione OIC 13 */}
       <div className="border border-[#166534] bg-[#050d07] px-3 py-2 flex flex-wrap items-center justify-between gap-4 text-xs">
         <span>
           VALORE INVENTARIO OIC 13 (CMP):{' '}
@@ -668,7 +668,7 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
         </span>
       </div>
 
-      {/* Sub-mode + Filters */}
+      {/* Selezione modalità e filtri */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#166534]">
         <div className="flex flex-wrap items-center gap-2">
           <button

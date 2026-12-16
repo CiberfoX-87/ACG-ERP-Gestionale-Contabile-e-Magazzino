@@ -35,7 +35,7 @@ export function evaluateNis2Compliance(deps: {
 
   const controls: Nis2ControlItem[] = [];
 
-  // 1. Art. 21(2)(a) Risk Management & Governance
+  // 1. Art. 21(2)(a) Gestione dei Rischi e Governance
   const c1Status: Nis2ControlStatus = adminStatus.configured ? 'CONFORME' : 'PARZIALE';
   controls.push({
     id: 'NIS2-GOV-01',
@@ -53,7 +53,7 @@ export function evaluateNis2Compliance(deps: {
       : 'Configurare config/admin.config.json oppure rivendicare la password admin in Personalizzazione.',
   });
 
-  // 2. Art. 21(2)(b) Incident Handling & Tamper-Evident Logging
+  // 2. Art. 21(2)(b) Gestione Incidenti e Audit Log a Prova di Manomissione
   const c2Status: Nis2ControlStatus =
     chainCheck.valid && chainCheck.checkedEntries > 0 ? 'CONFORME' : 'NON_CONFORME';
   controls.push({
@@ -72,7 +72,7 @@ export function evaluateNis2Compliance(deps: {
       : 'Esportare il registro audit e verificare la sequenza segnalata prima del ripristino.',
   });
 
-  // 3. Art. 21(2)(c) Business Continuity & Backup Readiness
+  // 3. Art. 21(2)(c) Continuità Operativa e Prontezza Backup
   const hasBanks = state.company.bankAccounts.some((b) => b.active);
   const c3Status: Nis2ControlStatus = hasBanks ? 'CONFORME' : 'PARZIALE';
   controls.push({
@@ -87,7 +87,7 @@ export function evaluateNis2Compliance(deps: {
       'Scritture atomiche su disco (.tmp + rename), importazione chunked streaming fino a 300 MB e ripristino guidato disponibili.',
   });
 
-  // 4. Art. 21(2)(d) Supply Chain & External API Security
+  // 4. Art. 21(2)(d) Sicurezza della Catena di Fornitura e API Esterne
   const c4Status: Nis2ControlStatus =
     activeKeys.length > 0 ? 'CONFORME' : 'PARZIALE';
   controls.push({
@@ -108,7 +108,7 @@ export function evaluateNis2Compliance(deps: {
         : 'Generare una chiave API con scope dedicati (items:read / prices:write) per i fornitori autorizzati.',
   });
 
-  // 5. Art. 21(2)(e) Vulnerability Handling & File Boundary Guards
+  // 5. Art. 21(2)(e) Gestione Vulnerabilità e Confini di Accesso ai File
   controls.push({
     id: 'NIS2-VUL-05',
     article: 'Art. 21(2)(e)',
@@ -121,7 +121,7 @@ export function evaluateNis2Compliance(deps: {
       'Guardia Express pre-Vite su /config, /data, /server, /client e manifesti (HTTP 403), UUIDv4 su upload temporanei e limite chunk 8MB.',
   });
 
-  // 6. Art. 21(2)(f) Security Measure Effectiveness
+  // 6. Art. 21(2)(f) Efficacia delle Misure di Sicurezza
   controls.push({
     id: 'NIS2-EFF-06',
     article: 'Art. 21(2)(f)',
@@ -134,7 +134,7 @@ export function evaluateNis2Compliance(deps: {
       'Blocco automatico dopo 5 tentativi admin errati in 60s (HTTP 429) e header X-Content-Type-Options, X-Frame-Options, Referrer-Policy attivi.',
   });
 
-  // 7. Art. 21(2)(g) Cyber Hygiene & PDL Hardening
+  // 7. Art. 21(2)(g) Igiene Informatica e Protezione Postazioni PDL
   controls.push({
     id: 'NIS2-HYG-07',
     article: 'Art. 21(2)(g)',
@@ -147,7 +147,7 @@ export function evaluateNis2Compliance(deps: {
       'Identificativi PDL validati [A-Z0-9_-]{1,32}, sanitizzazione caratteri di controllo TUI e verifica complessità password (6-128 caratteri).',
   });
 
-  // 8. Art. 21(2)(h) Quantum-Ready Cryptography (Transit & At-Rest)
+  // 8. Art. 21(2)(h) Crittografia Quantum-Ready (in Transito e a Riposo)
   const mailSecure =
     mailCfg.enabled &&
     (mailCfg.authMode !== 'SMTP_PLAIN' || mailCfg.requireTls || mailCfg.secure);
@@ -175,7 +175,7 @@ export function evaluateNis2Compliance(deps: {
         : undefined,
   });
 
-  // 9. Art. 21(2)(i) Access Control & Least Privilege
+  // 9. Art. 21(2)(i) Controllo Accessi e Privilegio Minimo
   controls.push({
     id: 'NIS2-ACC-09',
     article: 'Art. 21(2)(i)',
@@ -188,7 +188,7 @@ export function evaluateNis2Compliance(deps: {
       'Nessun segreto salvato in localStorage/sessionStorage browser; token amministratore TTL 2 ore; segreti SMTP/OAuth2 mascherati nelle risposte API.',
   });
 
-  // 10. Art. 23 Incident Notification & CSIRT Readiness
+  // 10. Art. 23 Notifica Incidenti e Prontezza CSIRT
   const c10Status: Nis2ControlStatus = chainCheck.valid ? 'CONFORME' : 'PARZIALE';
   controls.push({
     id: 'NIS2-CSIRT-10',

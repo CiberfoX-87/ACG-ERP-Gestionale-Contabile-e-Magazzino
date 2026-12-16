@@ -67,7 +67,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
     state.journalEntries[0]?.id ?? null
   );
 
-  // Create form state
+  // Stato modulo creazione registrazione contabile
   const [entryMode, setEntryMode] = useState<'GUIDATA' | 'MANUALE'>('GUIDATA');
   const [date, setDate] = useState(REFERENCE_TODAY);
   const [documentRef, setDocumentRef] = useState('');
@@ -87,7 +87,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
     state.customization.defaultPaymentMethod
   );
 
-  // Manual Partita Doppia state
+  // Stato scrittura manuale Partita Doppia
   const [causalManual, setCausalManual] = useState<JournalCausal>('PRIMA_NOTA');
   const [manualLines, setManualLines] = useState<JournalLine[]>([
     { id: 'ml-1', accountCode: '1020', debit: 0, credit: 0 },
@@ -633,7 +633,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Subfile Filter Bar */}
+      {/* Barra filtri subfile Prima Nota */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#166534]">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
@@ -687,7 +687,7 @@ export const JournalScreen: React.FC<JournalScreenProps> = ({
         </div>
       </div>
 
-      {/* Subfile Table */}
+      {/* Tabella subfile scritture contabili */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
           <thead>

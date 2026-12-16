@@ -122,6 +122,7 @@ impl GpgCryptoService {
                 // Passphrase passata via stdin (--passphrase-fd 0), mai negli argomenti CLI;
                 // il ciphertext viene letto da file temporaneo 0600 rimosso subito dopo.
                 let tmp_path = std::env::temp_dir().join(format!("acg-gpg-{}.bin", Uuid::new_v4()));
+                let _tmp_guard = TempFileGuard(tmp_path.clone());
                 write_restricted_temp(&tmp_path, ciphertext).await?;
 
                 cmd.arg("--pinentry-mode")
@@ -135,19 +136,11 @@ impl GpgCryptoService {
                     .stderr(Stdio::piped());
 
                 let mut child = cmd.spawn().map_err(|e| {
-                    let _ = std::fs::remove_file(&tmp_path);
                     ServerError::Gpg(format!("Impossibile avviare {}: {e}", self.gpg_binary))
-                });
+                })?;
 
-                let res = match child {
-                    Ok(ref mut c) => {
-                        let pass_line = format!("{pass}\n");
-                        run_piped_io(c, pass_line.as_bytes(), "gpg --decrypt").await
-                    }
-                    Err(e) => Err(e),
-                };
-                let _ = tokio::fs::remove_file(&tmp_path).await;
-                return res;
+                let pass_line = format!("{pass}\n");
+                return run_piped_io(&mut child, pass_line.as_bytes(), "gpg --decrypt").await;
             }
         }
 
@@ -161,6 +154,15 @@ impl GpgCryptoService {
             .map_err(|e| ServerError::Gpg(format!("Impossibile avviare {}: {e}", self.gpg_binary)))?;
 
         run_piped_io(&mut child, ciphertext, "gpg --decrypt").await
+    }
+}
+
+/// Guardia RAII che garantisce l'eliminazione del file temporaneo anche su cancellazione async o errore anticipato.
+struct TempFileGuard(PathBuf);
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 

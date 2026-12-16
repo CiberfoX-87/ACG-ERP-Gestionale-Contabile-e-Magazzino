@@ -62,7 +62,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
   const [companyDraft, setCompanyDraft] = useState<CompanyProfile>(state.company);
   const [draft, setDraft] = useState<CustomizationProfile>(state.customization);
 
-  // Admin System Name Security state (ephemeral, never persisted client-side)
+  // Stato sicurezza nome sistema admin (effimero, mai persistito lato client)
   const [systemNameDraft, setSystemNameDraft] = useState<string>(state.customization.systemName);
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [adminConfirmInput, setAdminConfirmInput] = useState('');
@@ -89,7 +89,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
     [companyDraft.codiceFiscale, companyDraft.partitaIva]
   );
 
-  // Multi-bank handlers
+  // Gestori elenco multi-banca
   const handleAddBank = () => {
     const newBank: BankAccount = {
       id: `bank-${Date.now()}`,
@@ -149,7 +149,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
     });
   };
 
-  // Admin actions
+  // Azioni autenticazione amministratore
   const handleClaimPassword = async () => {
     setAdminLocalError('');
     if (adminPasswordInput.length < 6) {
@@ -892,7 +892,7 @@ export const CustomizationScreen: React.FC<CustomizationScreenProps> = ({
           </div>
         </section>
 
-        {/* Section 2: PDF Template & Print Engine */}
+        {/* Sezione 2: Modelli PDF e motore di stampa */}
         <section className="lg:col-span-7 border border-[#166534] bg-[#050d07] p-4 space-y-3">
           <div className="text-[#fde047] font-semibold border-b border-[#14532d] pb-1.5">
             2. TEMPLATE STAMPE PDF (FATTURE DI CORTESIA, DDT &amp; STAMPE CONTABILI)

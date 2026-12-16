@@ -69,19 +69,19 @@ export const ExternalRestScreen: React.FC<ExternalRestScreenProps> = ({
   const [newKeyPlain, setNewKeyPlain] = useState<string | null>(null);
   const [adminPass, setAdminPass] = useState('');
 
-  // New API Key form
+  // Modulo creazione nuova chiave API
   const [keyLabel, setKeyLabel] = useState('Listino B2B Ricambi Auto');
   const [scopeRead, setScopeRead] = useState(true);
   const [scopePrices, setScopePrices] = useState(true);
   const [scopeItems, setScopeItems] = useState(false);
 
-  // Connector form
+  // Modulo configurazione connettore outbound
   const [connName, setConnName] = useState('Listino Fornitore Automotive REST');
   const [connUrl, setConnUrl] = useState('https://api.ricambiauto.example.it/v1/listino');
   const [connHeader, setConnHeader] = useState('X-API-Key');
   const [connApiKey, setConnApiKey] = useState('');
 
-  // Manual JSON feed
+  // Feed JSON manuale
   const [jsonFeed, setJsonFeed] = useState(() =>
     JSON.stringify(AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE, null, 2)
   );
@@ -183,7 +183,7 @@ export const ExternalRestScreen: React.FC<ExternalRestScreenProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Inbound API Keys */}
+        {/* Chiavi API in ingresso */}
         <div className="lg:col-span-6 border border-[#166534] bg-[#050d07] p-4 space-y-3 text-xs">
           <div className="text-[#22d3ee] font-semibold border-b border-[#14532d] pb-1.5">
             CHIAVI REST API INBOUND (HASH SHA3-512 SERVER-SIDE)
@@ -288,7 +288,7 @@ export const ExternalRestScreen: React.FC<ExternalRestScreenProps> = ({
           </div>
         </div>
 
-        {/* Outbound REST Connectors */}
+        {/* Connettori REST in uscita */}
         <div className="lg:col-span-6 border border-[#166534] bg-[#050d07] p-4 space-y-3 text-xs">
           <div className="text-[#22d3ee] font-semibold border-b border-[#14532d] pb-1.5">
             CONNETTORI REST OUTBOUND (ANTI-SSRF & CREDENZIALI CIFRATE AES-256-GCM)

@@ -2,7 +2,7 @@ pub fn round_currency(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
-/// Validates Italian 11-digit Partita IVA using D.P.R. 605/1973 Luhn checksum.
+/// Valida la Partita IVA italiana a 11 cifre secondo il controllo Luhn del D.P.R. 605/1973.
 pub fn validate_partita_iva(raw: &str) -> Result<(), String> {
     let clean = raw.trim();
     if clean.len() != 11 || !clean.bytes().all(|b| b.is_ascii_digit()) {
@@ -32,7 +32,7 @@ pub fn validate_partita_iva(raw: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Validates Italian Codice Fiscale (11-digit company code or 16-char individual code).
+/// Valida il Codice Fiscale italiano (11 cifre per società o 16 caratteri per persone fisiche).
 pub fn validate_codice_fiscale(raw: &str) -> Result<(), String> {
     let clean = raw.trim().to_uppercase();
     if clean.len() == 11 {
@@ -56,7 +56,7 @@ pub fn validate_codice_fiscale(raw: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Validates 7-character SDI recipient code (Fatturazione Elettronica Agenzia delle Entrate).
+/// Valida il codice destinatario SDI da 7 caratteri (Fatturazione Elettronica Agenzia delle Entrate).
 pub fn validate_codice_sdi(raw: &str) -> Result<(), String> {
     let clean = raw.trim().to_uppercase();
     if clean.len() != 7 || !clean.bytes().all(|b| b.is_ascii_alphanumeric()) {
@@ -65,7 +65,7 @@ pub fn validate_codice_sdi(raw: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Deterministic Italian currency formatting with always-on thousands dots (e.g. 5.490,00 €).
+/// Formattazione deterministica della valuta in italiano con separatore migliaia fisso (es. 5.490,00 €).
 pub fn format_euro_it(amount: f64) -> String {
     let rounded = round_currency(amount);
     let sign = if rounded < 0.0 { "-" } else { "" };

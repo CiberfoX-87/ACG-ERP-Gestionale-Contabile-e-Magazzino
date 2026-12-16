@@ -307,7 +307,7 @@ export const LedgerAndBalanceScreen: React.FC<LedgerAndBalanceScreenProps> = ({
               </div>
             </div>
 
-            {/* Reverse Charge Register Card */}
+            {/* Scheda registro Inversione Contabile (Reverse Charge) */}
             <div className="border border-[#166534] bg-[#050d07] p-4 space-y-2">
               <div className="text-[#22d3ee] font-semibold border-b border-[#166534] pb-1.5">
                 REGISTRO REVERSE CHARGE (ART. 17 D.P.R. 633/72)

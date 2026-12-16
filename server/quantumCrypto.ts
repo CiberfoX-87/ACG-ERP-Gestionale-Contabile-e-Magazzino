@@ -13,7 +13,7 @@ interface PqcVaultRecord {
   suite: string;
   createdAt: string;
   keyFingerprint: string;
-  // Local fallback KEK sealed in file mode 0600 when CRYPTO_MASTER_KEY env var is absent
+  // KEK locale di ripiego salvata con permessi 0600 quando CRYPTO_MASTER_KEY non è impostata
   masterKeyHex: string;
   mlKemPublicHex: string;
   mlDsaPublicHex: string;

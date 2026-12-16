@@ -73,7 +73,7 @@ export const MailScreen: React.FC<MailScreenProps> = ({
   const [oauthClientSecret, setOauthClientSecret] = useState('');
   const [oauthRefreshToken, setOauthRefreshToken] = useState('');
 
-  // Compose email fields
+  // Campi composizione email
   const [mailTo, setMailTo] = useState('amministrazione@clienteesempio.it');
   const [mailSubject, setMailSubject] = useState(`Invio documentazione contabile — ${companyName}`);
   const [mailBody, setMailBody] = useState(
@@ -209,7 +209,7 @@ export const MailScreen: React.FC<MailScreenProps> = ({
         </div>
       </div>
 
-      {/* Admin Unlock bar */}
+      {/* Barra sblocco sessione amministratore */}
       {!adminUnlocked && (
         <form
           onSubmit={async (e) => {
@@ -245,7 +245,7 @@ export const MailScreen: React.FC<MailScreenProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: SMTP / OAuth2 Config */}
+        {/* Sinistra: configurazione canale SMTP / OAuth2 */}
         <form
           onSubmit={handleSave}
           className="lg:col-span-7 border border-[#166534] bg-[#050d07] p-4 space-y-3 text-xs"
@@ -485,7 +485,7 @@ export const MailScreen: React.FC<MailScreenProps> = ({
           </div>
         </form>
 
-        {/* Right: Send Notification / Courtesy Invoice */}
+        {/* Destra: invio notifica o fattura di cortesia */}
         <form
           onSubmit={handleSend}
           className="lg:col-span-5 border border-[#166534] bg-[#050d07] p-4 space-y-3 text-xs"

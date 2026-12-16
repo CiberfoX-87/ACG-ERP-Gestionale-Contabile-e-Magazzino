@@ -66,7 +66,7 @@ test('CSV Engine supports 300MB streaming across arbitrary chunk splits and cust
     'ART-900;"Guarnizione ""PTFE""; alta";45;"12,40";IGNORAMI\r\n' +
     'ART-901;Cuscinetto RAD;12;8,50;XYZ\r\n';
 
-  // Feed 7-byte slices to verify split-boundary streaming state machine
+  // Invia frammenti da 7 byte per verificare la macchina a stati in streaming ai confini di blocco
   const streamParser = new StreamingCsvParser('AUTO');
   const streamedRows: Record<string, string>[] = [];
   const counters = { dataRowIndex: 0 };

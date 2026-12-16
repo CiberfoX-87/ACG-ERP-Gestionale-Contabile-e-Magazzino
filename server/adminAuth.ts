@@ -249,7 +249,7 @@ export class AdminAuthService {
         const stored = Buffer.from(cfg.adminPasswordHash, 'hex');
         if (derived.length !== stored.length) return false;
         if (crypto.timingSafeEqual(derived, stored)) return true;
-        // Fallback for hashes precomputed with Node default scrypt N=16384
+        // Ripiego per hash precalcolati con parametro scrypt predefinito Node N=16384
         const legacyDerived = crypto.scryptSync(password, cfg.salt, 64);
         return legacyDerived.length === stored.length && crypto.timingSafeEqual(legacyDerived, stored);
       }

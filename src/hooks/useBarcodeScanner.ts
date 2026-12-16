@@ -8,9 +8,9 @@ interface UseBarcodeScannerOptions {
 }
 
 /**
- * Listens for hardware HID USB/Bluetooth keyboard-wedge barcode scanners.
- * Hardware scanners emit characters rapidly (< 55ms apart) followed by Enter.
- * Never intercepts normal user typing inside form inputs, selects, or textareas.
+ * Rimane in ascolto dei lettori hardware barcode HID USB/Bluetooth in emulazione tastiera.
+ * Gli scanner emettono i caratteri rapidamente (< 55 ms tra un tasto e l'altro) seguiti da Invio.
+ * Non intercetta mai la normale digitazione dell'utente in input, select o textarea.
  */
 export function useBarcodeScanner({
   enabled = true,

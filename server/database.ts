@@ -128,7 +128,7 @@ export class ErpDatabase {
             ]
           : structuredClone(INITIAL_ACCOUNTING_STATE.company.bankAccounts);
 
-      // Graceful migration for existing disk snapshots
+      // Migrazione retrocompatibile degli snapshot già salvati su disco
       const hydrated: AccountingState = {
         ...structuredClone(INITIAL_ACCOUNTING_STATE),
         ...parsed,
@@ -676,7 +676,7 @@ export class ErpDatabase {
       target.virtualVatRate ?? 22
     );
 
-    // Auto-post balanced Partita Doppia + Scadenzario when transmitting to SDI if not yet linked
+    // Registra automaticamente Partita Doppia bilanciata e Scadenzario alla trasmissione SDI se non ancora collegati
     let journalEntryId = target.journalEntryId;
     let scheduleItemId = target.scheduleItemId;
 
@@ -1005,7 +1005,7 @@ export class ErpDatabase {
     const updated: CustomizationProfile = {
       ...current,
       ...patch,
-      // systemName is strictly managed by admin-protected updateSystemName()
+      // systemName è gestito esclusivamente da updateSystemName() protetto da autenticazione admin
       systemName: current.systemName,
       workstationId: (patch.workstationId ?? current.workstationId).trim().toUpperCase() || 'PDL-0001',
       operatorUser: (patch.operatorUser ?? current.operatorUser).trim().toUpperCase() || 'CONTAB01',
@@ -1091,7 +1091,7 @@ export class ErpDatabase {
     const ibanRegex = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
     const bicRegex = /^[A-Z0-9]{8}([A-Z0-9]{3})?$/;
 
-    // Normalize multi-bank array
+    // Normalizzazione dell'elenco multi-banca
     let normalizedBanks: BankAccount[] = [];
     if (Array.isArray(patch.bankAccounts)) {
       const seenIbans = new Set<string>();
@@ -1139,7 +1139,7 @@ export class ErpDatabase {
       });
     } else {
       normalizedBanks = structuredClone(current.bankAccounts);
-      // Legacy caller updating only patch.iban
+      // Chiamante retrocompatibile che aggiorna soltanto patch.iban
       if (patch.iban !== undefined) {
         const patchIban = patch.iban.trim().replace(/\s+/g, '').toUpperCase();
         if (patchIban && !ibanRegex.test(patchIban)) {
@@ -1238,7 +1238,7 @@ export class ErpDatabase {
     const nextJournals = [...this.state.journalEntries];
     const validAccountCodes = new Set(this.state.accounts.map((a) => a.code));
 
-    // O(1) lookup indices for large CSV imports (up to 300 MB)
+    // Indici di ricerca O(1) per importazioni CSV di grandi dimensioni (fino a 300 MB)
     const skuIndex = new Map<string, number>();
     const barcodeToSku = new Map<string, string>();
     nextWarehouse.forEach((w, i) => {

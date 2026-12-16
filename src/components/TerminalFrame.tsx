@@ -5,8 +5,8 @@ import { REFERENCE_TODAY } from '../data/seedData';
 import { formatItalianDate } from '../utils/italianCompliance';
 
 export interface FunctionKeyDef {
-  key: string; // e.g. 'F3', 'F5', 'F6', 'F10', 'F12'
-  label: string; // e.g. 'F3=Esci'
+  key: string; // es. 'F3', 'F5', 'F6', 'F10', 'F12'
+  label: string; // es. 'F3=Esci'
   onClick: () => void;
 }
 
@@ -78,7 +78,7 @@ export const TerminalFrame: React.FC<TerminalFrameProps> = ({
       className="erp-terminal-root min-h-screen bg-[#020503] p-2 sm:p-4 flex flex-col items-center justify-start"
     >
       <div className="w-full max-w-[1380px] min-h-[calc(100vh-2rem)] bg-[#040a05] border border-[#166534] flex flex-col justify-between text-[13px] sm:text-sm leading-snug">
-        {/* ROW 1 & 2: TERMINAL SYSTEM HEADER */}
+        {/* RIGHE 1 E 2: INTESTAZIONE SISTEMA TERMINALE */}
         <header className="px-4 py-2.5 border-b border-[#166534] bg-[#050d07]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[#22d3ee] font-semibold tracking-wide">
@@ -104,10 +104,10 @@ export const TerminalFrame: React.FC<TerminalFrameProps> = ({
           </div>
         </header>
 
-        {/* MAIN TERMINAL SCREEN BODY */}
+        {/* CORPO PRINCIPALE SCHERMATA TERMINALE */}
         <main className="flex-1 p-4 overflow-x-auto">{children}</main>
 
-        {/* ROW 22-24: COMMAND LINE + FUNCTION KEYS + MESSAGE LINE */}
+        {/* RIGHE 22-24: LINEA COMANDI + TASTI FUNZIONE + RIGA MESSAGGI */}
         <footer className="border-t border-[#166534] bg-[#050d07] px-4 py-2.5 space-y-2">
           {onCommandSubmit && (
             <form onSubmit={handleCmdForm} className="flex flex-wrap items-center gap-2">
@@ -132,7 +132,7 @@ export const TerminalFrame: React.FC<TerminalFrameProps> = ({
             </form>
           )}
 
-          {/* ROW 23: FUNCTION KEYS */}
+          {/* RIGA 23: TASTI FUNZIONE */}
           <nav aria-label="Tasti funzione terminale" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1">
             {functionKeys.map((fk) => (
               <button
@@ -146,7 +146,7 @@ export const TerminalFrame: React.FC<TerminalFrameProps> = ({
             ))}
           </nav>
 
-          {/* ROW 24: MESSAGE LINE */}
+          {/* RIGA 24: RIGA MESSAGGI DI STATO */}
           <div
             role="status"
             aria-live="polite"

@@ -83,7 +83,7 @@ export function useErpClient() {
     mode: 'UNCLAIMED',
     configured: false,
   });
-  // Admin Bearer token is kept strictly in memory (never in localStorage/sessionStorage)
+  // Il token Bearer amministratore è mantenuto esclusivamente in memoria (mai in localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
 
   const [busy, setBusy] = useState<boolean>(true);
@@ -163,7 +163,7 @@ export function useErpClient() {
     []
   );
 
-  // Admin auth actions
+  // Azioni di autenticazione amministratore
   const claimAdminPassword = useCallback(
     async (password: string): Promise<{ ok: boolean; error?: string }> => {
       setBusy(true);
@@ -530,7 +530,7 @@ export function useErpClient() {
     [executePost]
   );
 
-  // Audit & SysAdmin logs
+  // Log di audit applicativi e di sistema (SysAdmin)
   const fetchAuditLogs = useCallback(
     async (params: {
       stream: LogStream | 'ALL';
@@ -561,7 +561,7 @@ export function useErpClient() {
     [adminToken]
   );
 
-  // Mail SMTP & OAuth2
+  // Posta elettronica SMTP e OAuth2
   const fetchMailState = useCallback(async (): Promise<{
     ok: boolean;
     config?: MailConfigPublic;
@@ -644,7 +644,7 @@ export function useErpClient() {
     []
   );
 
-  // External REST API Keys & Connectors
+  // Chiavi API REST esterne e connettori in uscita
   const fetchExternalApiState = useCallback(async (): Promise<{
     ok: boolean;
     keys?: ExternalApiKeySummary[];
@@ -783,7 +783,7 @@ export function useErpClient() {
     []
   );
 
-  // Automotive Spare Parts Scenario & NIS2 Report
+  // Scenario ricambi auto e reportistica NIS2
   const loadAutoPartsScenario = useCallback(
     () => executePost('/api/simulation/autoparts', 'POST'),
     [executePost]

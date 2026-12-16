@@ -112,6 +112,25 @@ function hashKey(rawKey: string, alg: 'sha3-512' | 'sha256' = 'sha3-512'): strin
   return crypto.createHash(alg).update(rawKey, 'utf8').digest('hex');
 }
 
+const FORBIDDEN_FIELD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeConnectorField(raw: string | undefined, fallback: string): string {
+  const clean = (raw ?? fallback).trim().slice(0, 48);
+  if (!clean) return fallback;
+  if (FORBIDDEN_FIELD_KEYS.has(clean)) {
+    throw new ErpServerError(
+      'CPF8307',
+      `Nome campo mappatura "${clean}" non consentito per ragioni di sicurezza.`
+    );
+  }
+  return clean;
+}
+
+function readOwnProperty(rec: Record<string, unknown>, field: string): unknown {
+  if (!field || FORBIDDEN_FIELD_KEYS.has(field)) return undefined;
+  return Object.hasOwn(rec, field) ? rec[field] : undefined;
+}
+
 export class ExternalApiService {
   private filePath: string;
   private store: ExternalApiStore;
@@ -293,11 +312,11 @@ export class ExternalApiService {
         ? sharedQuantumCrypto.sealSecret(existingUnsealedKey, 'external:connectorKey')
         : undefined,
       hasApiKey: Boolean(payload.apiKey?.trim() || existingUnsealedKey),
-      skuField: (payload.skuField || 'sku').trim().slice(0, 48),
-      priceField: (payload.priceField || 'sellingPrice').trim().slice(0, 48),
-      costField: payload.costField?.trim().slice(0, 48) || 'averageCost',
-      barcodeField: payload.barcodeField?.trim().slice(0, 48) || 'barcode',
-      oemField: payload.oemField?.trim().slice(0, 48) || 'oemCode',
+      skuField: sanitizeConnectorField(payload.skuField, 'sku'),
+      priceField: sanitizeConnectorField(payload.priceField, 'sellingPrice'),
+      costField: sanitizeConnectorField(payload.costField, 'averageCost'),
+      barcodeField: sanitizeConnectorField(payload.barcodeField, 'barcode'),
+      oemField: sanitizeConnectorField(payload.oemField, 'oemCode'),
       active: typeof payload.active === 'boolean' ? payload.active : true,
       lastSyncAt: existing?.lastSyncAt,
       lastSyncSummary: existing?.lastSyncSummary,
@@ -363,18 +382,23 @@ export class ExternalApiService {
       for (const row of list.slice(0, 5000)) {
         if (!row || typeof row !== 'object') continue;
         const rec = row as Record<string, unknown>;
-        const sku = String(rec[conn.skuField] ?? '').trim().toUpperCase();
+        const sku = String(readOwnProperty(rec, conn.skuField) ?? '').trim().toUpperCase();
         if (!sku) continue;
-        const priceVal = Number(rec[conn.priceField]);
-        const costVal = conn.costField ? Number(rec[conn.costField]) : NaN;
+        const priceVal = Number(readOwnProperty(rec, conn.priceField));
+        const costVal = conn.costField ? Number(readOwnProperty(rec, conn.costField)) : NaN;
+        const rawBarcode = conn.barcodeField ? readOwnProperty(rec, conn.barcodeField) : undefined;
+        const rawOem = conn.oemField ? readOwnProperty(rec, conn.oemField) : undefined;
         items.push({
           sku,
           sellingPrice: Number.isFinite(priceVal) && priceVal >= 0 ? priceVal : undefined,
           averageCost: Number.isFinite(costVal) && costVal >= 0 ? costVal : undefined,
-          barcode: conn.barcodeField && rec[conn.barcodeField] ? String(rec[conn.barcodeField]) : undefined,
-          oemCode: conn.oemField && rec[conn.oemField] ? String(rec[conn.oemField]) : undefined,
-          name: typeof rec.name === 'string' ? rec.name : undefined,
-          manufacturer: typeof rec.manufacturer === 'string' ? rec.manufacturer : undefined,
+          barcode: rawBarcode ? String(rawBarcode) : undefined,
+          oemCode: rawOem ? String(rawOem) : undefined,
+          name: Object.hasOwn(rec, 'name') && typeof rec.name === 'string' ? rec.name : undefined,
+          manufacturer:
+            Object.hasOwn(rec, 'manufacturer') && typeof rec.manufacturer === 'string'
+              ? rec.manufacturer
+              : undefined,
         });
       }
 

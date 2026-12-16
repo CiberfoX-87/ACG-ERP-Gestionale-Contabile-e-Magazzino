@@ -48,8 +48,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .filter(|s| !s.trim().is_empty());
 
-    if pdl_token.is_none() {
-        tracing::warn!("ATTENZIONE: ACG_PDL_TOKEN non impostato — autenticazione Bearer PDL disabilitata!");
+    let allow_insecure_dev = std::env::var("ACG_ALLOW_INSECURE_DEV")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+        .unwrap_or(false);
+
+    if let Some(ref token) = pdl_token {
+        if token.trim().len() < 16 {
+            return Err("ACG_PDL_TOKEN deve avere almeno 16 caratteri per sicurezza.".into());
+        }
+    } else if allow_insecure_dev {
+        tracing::warn!(
+            "ATTENZIONE: ACG_ALLOW_INSECURE_DEV=true e ACG_PDL_TOKEN assente — autenticazione Bearer PDL disabilitata!"
+        );
+    } else {
+        return Err(
+            "Variabile ACG_PDL_TOKEN obbligatoria (>= 16 caratteri). Impostare ACG_ALLOW_INSECURE_DEV=true solo per sviluppo locale isolato.".into(),
+        );
     }
 
     tracing::info!("Inizializzazione servizio GnuPG ({gpg_homedir})...");

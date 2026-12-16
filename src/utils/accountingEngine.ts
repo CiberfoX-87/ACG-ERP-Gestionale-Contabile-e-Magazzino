@@ -19,7 +19,7 @@ export interface JournalValidationResult {
 }
 
 /**
- * Validates Partita Doppia (Double-Entry) invariant: Total Dare === Total Avere.
+ * Verifica l'invariante della Partita Doppia: Totale Dare === Totale Avere.
  */
 export function validateJournalEntryLines(lines: JournalLine[]): JournalValidationResult {
   if (!lines || lines.length < 2) {
@@ -103,13 +103,13 @@ export interface AccountBalance {
   account: Account;
   totalDebit: number;
   totalCredit: number;
-  balance: number; // Positive according to natural sign of the section
+  balance: number; // Positivo secondo il segno naturale della sezione
   rawSigned: number; // totalDebit - totalCredit
 }
 
 /**
- * Computes balances for every account in the Chart of Accounts.
- * Natural sign:
+ * Calcola i saldi per ciascun conto del Piano dei Conti.
+ * Segno naturale:
  * - ATTIVO / COSTI: Dare - Avere
  * - PASSIVO / PATRIMONIO_NETTO / RICAVI: Avere - Dare
  */
@@ -164,7 +164,7 @@ export interface BilancioCEE {
 }
 
 /**
- * Computes Italian Codice Civile Art. 2424 (Stato Patrimoniale) & Art. 2425 (Conto Economico).
+ * Calcola il Bilancio CEE secondo il Codice Civile italiano Art. 2424 (Stato Patrimoniale) e Art. 2425 (Conto Economico).
  */
 export function computeBilancioCEE(
   accounts: Account[],
@@ -216,17 +216,17 @@ export function computeBilancioCEE(
 export interface LiquidazioneIvaResult {
   ivaDebito: number;
   ivaCredito: number;
-  saldoIva: number; // positive = da versare (F24), negative = credito a riporto
+  saldoIva: number; // positivo = da versare (F24), negativo = credito a riporto
   stato: 'A_DEBITO' | 'A_CREDITO' | 'PAREGGIO';
 }
 
 /**
- * Computes periodic Liquidazione IVA (D.P.R. 633/1972) from ledger accounts 2150 (IVA a Debito) & 1150 (IVA a Credito).
+ * Calcola la Liquidazione IVA periodica (D.P.R. 633/1972) dai conti 2150 (IVA a Debito) e 1150 (IVA a Credito).
  */
 export function computeLiquidazioneIva(
   accounts: Account[],
   entries: JournalEntry[],
-  monthPrefix?: string // optional YYYY-MM filter
+  monthPrefix?: string // filtro mensile facoltativo YYYY-MM
 ): LiquidazioneIvaResult {
   const filteredEntries = monthPrefix
     ? entries.filter((e) => e.date.startsWith(monthPrefix))
@@ -253,7 +253,7 @@ export function computeLiquidazioneIva(
 }
 
 /**
- * Applies a warehouse stock movement following Italian OIC 13 Costo Medio Ponderato (CMP).
+ * Applica un movimento di magazzino secondo il Costo Medio Ponderato (CMP) OIC 13.
  */
 export function applyStockMovementCMP(
   item: WarehouseItem,
@@ -305,7 +305,7 @@ export function applyStockMovementCMP(
     };
   }
 
-  // RETTIFICA: quantity can be positive or negative adjustment
+  // RETTIFICA: la quantità può essere una variazione positiva o negativa
   const adjustedQty = item.quantity + movement.quantity;
   if (adjustedQty < 0) {
     return {
@@ -412,7 +412,7 @@ export function computeScheduleSummary(
 }
 
 /**
- * Generates a balanced Partita Doppia journal entry when settling a customer receivable or supplier payable.
+ * Genera una registrazione contabile bilanciata in Partita Doppia all'incasso o pagamento di una partita.
  */
 export function buildSettlementJournalEntry(params: {
   id: string;
@@ -473,9 +473,18 @@ export function buildSettlementJournalEntry(params: {
   };
 }
 
+function neutralizeCsvFormula(raw: string): string {
+  // Evita l'esecuzione di formule nei fogli di calcolo mantenendo intatti i numeri negativi puri
+  if (/^[=+\-@\t\r]/.test(raw) && !/^-\d+(?:[.,]\d+)?$/.test(raw)) {
+    return `'${raw}`;
+  }
+  return raw;
+}
+
 export function generateCsvContent(headers: string[], rows: (string | number)[][]): string {
   const escapeCell = (val: string | number) => {
-    const str = String(val ?? '');
+    const raw = String(val ?? '');
+    const str = typeof val === 'number' ? raw : neutralizeCsvFormula(raw);
     if (/[;"\n\r]/.test(str)) {
       return `"${str.replace(/"/g, '""')}"`;
     }

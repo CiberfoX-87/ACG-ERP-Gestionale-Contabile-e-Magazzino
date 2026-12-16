@@ -546,8 +546,9 @@ export class MailService {
 
     try {
       const transporter = await this.createTransporter();
+      const safeFromName = sanitizeSingleLine(this.cfg.fromName, 80).replace(/["\\<>]/g, '').trim() || 'ACG ERP';
       const info = await transporter.sendMail({
-        from: `"${sanitizeSingleLine(this.cfg.fromName, 80)}" <${this.cfg.fromEmail}>`,
+        from: `"${safeFromName}" <${this.cfg.fromEmail}>`,
         to,
         subject,
         text: textBody,

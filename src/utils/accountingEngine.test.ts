@@ -14,6 +14,7 @@ import {
   applyStockMovementCMP,
   computeScheduleSummary,
   buildSettlementJournalEntry,
+  generateCsvContent,
 } from './accountingEngine';
 import { Account, JournalEntry, ScheduleItem, WarehouseItem } from '../types/accounting';
 
@@ -201,4 +202,21 @@ test('computeScheduleSummary and buildSettlementJournalEntry handle receivables 
   const check = validateJournalEntryLines(settlement.lines);
   assert.equal(check.valid, true);
   assert.equal(settlement.causal, 'PAGAMENTO_FORNITORE');
+});
+
+test('generateCsvContent neutralizes spreadsheet formula triggers while preserving numbers', () => {
+  const csv = generateCsvContent(
+    ['Codice', 'Formula', 'Comando', 'Saldo'],
+    [
+      ['=1+1', '@SUM(A1:A2)', '-cmd|"/C calc"!A0', -125.5],
+      ['ART-01', '+2+3', '-12.50', 40],
+    ]
+  );
+  assert.match(csv, /^Codice;Formula;Comando;Saldo/m);
+  assert.ok(csv.includes("'=1+1"));
+  assert.ok(csv.includes("'@SUM(A1:A2)"));
+  assert.ok(csv.includes("'-cmd|"));
+  assert.ok(csv.includes("'+2+3"));
+  assert.ok(csv.includes(';-125.5'));
+  assert.ok(csv.includes(';-12.50;40'));
 });

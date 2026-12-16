@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Multi-stage hardened production container for ACG ERP Server (Node.js 22 + Post-Quantum Vault)
+# Immagine Docker multi-stage rinforzata per ACG ERP Server (Node.js 22 + Vault Post-Quantistico)
 
 FROM node:22-alpine AS builder
 WORKDIR /app

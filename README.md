@@ -195,7 +195,17 @@ docker compose up -d --build
 
 ---
 
-## Release Multipiattaforma GitHub
+## Release Multipiattaforma GitHub & Build Locale
+
+Per generare immediatamente i pacchetti di release locali verificabili (`release-artifacts/v2.0.0/`):
+```sh
+sh ./scripts/build-release.sh 2.0.0
+(cd release-artifacts/v2.0.0 && sha256sum -c SHA256SUMS.txt && sha512sum -c SHA512SUMS.txt)
+```
+Vengono prodotti:
+- **`acg-erp-server-v2.0.0-web-node.tar.gz`**: bundle completo server Node.js/Express + UI compilata + `Dockerfile` / `docker-compose.yml` + configurazioni esempio.
+- **`acg-erp-native-sources-v2.0.0.tar.gz`**: pacchetto sorgenti pronti alla compilazione per Client PDL (`./client/`) e Server Rust (`./rust-server/`), oltre ai binari nativi se Cargo è installato sull'host.
+- **`RELEASE_NOTES.md`**, **`SHA256SUMS.txt`** e **`SHA512SUMS.txt`**.
 
 Creando un tag semantico `git tag v2.0.0 && git push origin v2.0.0`, il workflow `.github/workflows/release.yml` compila e pubblica automaticamente su GitHub Releases (con note estratte da `CHANGELOG.md` e `SHA256SUMS.txt` / `SHA512SUMS.txt`):
 - **Linux**: `x86_64` e `aarch64` (`acg-pdl` + `acg-server` `.tar.gz`)

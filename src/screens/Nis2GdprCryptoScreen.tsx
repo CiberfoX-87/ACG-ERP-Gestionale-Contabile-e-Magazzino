@@ -60,11 +60,11 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
   const [pqcTest, setPqcTest] = useState<PqcSelfTestResult | null>(null);
   const [adminPass, setAdminPass] = useState('');
 
-  // GDPR subject tools
+  // Strumenti diritti interessato GDPR
   const [selectedPartnerId, setSelectedPartnerId] = useState(state.partners[0]?.id ?? '');
   const [anonymizeReason, setAnonymizeReason] = useState('Richiesta interessato Art. 17 GDPR');
 
-  // GDPR Data Breach form
+  // Modulo registrazione Data Breach GDPR
   const [breachSeverity, setBreachSeverity] = useState<GdprBreachRecord['severity']>('BASSA');
   const [breachSummary, setBreachSummary] = useState('');
   const [breachCategories, setBreachCategories] = useState('Dati contatto / Email');
@@ -154,7 +154,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
         >
           <span className="text-[#fde047]">
             {adminStatus.configured
-              ? 'Sblocca Amministratore / DPO per snapshot backup, pseudonimizzazione Art. 17 GDPR, Data Retention e registro Data Breach.'
+              ? 'Sblocca Amministratore / DPO per snapshot backup, export portabilità Art. 15/20, pseudonimizzazione Art. 17, Data Retention e registro Data Breach.'
               : 'Configura la password admin in Personalizzazione (11).'}
           </span>
           {adminStatus.configured && (
@@ -177,7 +177,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
         </form>
       )}
 
-      {/* TAB 1: NIS2 */}
+      {/* SCHEDA 1: NIS2 */}
       {tab === 'NIS2' && nis2 && (
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -284,7 +284,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
         </div>
       )}
 
-      {/* TAB 2: GDPR */}
+      {/* SCHEDA 2: GDPR */}
       {tab === 'GDPR' && gdpr && (
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -330,7 +330,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
             </div>
           </div>
 
-          {/* Rights of Data Subject Art. 15 / 17 / 20 */}
+          {/* Diritti dell'interessato Art. 15 / 17 / 20 */}
           <div className="border border-[#166534] bg-[#050d07] p-3 space-y-2">
             <div className="text-[#22d3ee] font-semibold">
               DIRITTI INTERESSATO — PORTABILITÀ (ART. 15/20) & PSEUDONIMIZZAZIONE OBLIO (ART. 17 / ART. 2220 C.C.)
@@ -357,6 +357,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
               />
               <button
                 type="button"
+                disabled={!adminUnlocked}
                 onClick={async () => {
                   if (!selectedPartnerId) return;
                   const res = await onExportGdprSubject(selectedPartnerId);
@@ -364,7 +365,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
                     triggerDownload(`gdpr-portabilita-${selectedPartnerId}.json`, res.exportPackage);
                   }
                 }}
-                className="px-3 py-1 border border-[#22d3ee] text-[#22d3ee] hover:bg-[#0d2211]"
+                className="px-3 py-1 border border-[#22d3ee] text-[#22d3ee] hover:bg-[#0d2211] disabled:opacity-40"
               >
                 Export Portabilità JSON (Art. 20)
               </button>
@@ -383,7 +384,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
             </div>
           </div>
 
-          {/* Art. 30 Processing Register */}
+          {/* Registro dei Trattamenti ex Art. 30 GDPR */}
           <div className="border border-[#166534] overflow-x-auto">
             <div className="px-3 py-1.5 bg-[#050d07] border-b border-[#166534] font-semibold text-[#22d3ee]">
               REGISTRO DEI TRATTAMENTI EX ART. 30 GDPR
@@ -419,7 +420,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
             </table>
           </div>
 
-          {/* Art. 33 Data Breach Log */}
+          {/* Registro Data Breach ex Art. 33 GDPR */}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -511,7 +512,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
         </div>
       )}
 
-      {/* TAB 3: QUANTUM-READY CRYPTOGRAPHY */}
+      {/* SCHEDA 3: CRITTOGRAFIA QUANTUM-READY */}
       {tab === 'PQC' && crypto && (
         <div className="space-y-4 text-xs">
           <div className="border border-[#22d3ee] bg-[#050d07] p-4 space-y-3">

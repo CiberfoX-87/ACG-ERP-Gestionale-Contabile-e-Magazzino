@@ -1,7 +1,7 @@
 import type { VatRate } from '../types/accounting.ts';
 
 /**
- * Validates an Italian Partita IVA (11 digits with official Luhn-variant checksum).
+ * Valida una Partita IVA italiana (11 cifre con controllo Luhn ufficiale).
  */
 export function validatePartitaIva(raw: string): { valid: boolean; error?: string } {
   const cleaned = raw.trim().replace(/\s+/g, '');
@@ -33,7 +33,7 @@ export function validatePartitaIva(raw: string): { valid: boolean; error?: strin
 }
 
 /**
- * Validates an Italian Codice Fiscale (16 alphanumeric chars for individuals or 11 digits for entities).
+ * Valida un Codice Fiscale italiano (16 caratteri alfanumerici per persone fisiche o 11 cifre per società).
  */
 export function validateCodiceFiscale(raw: string): { valid: boolean; error?: string } {
   const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
@@ -53,7 +53,7 @@ export function validateCodiceFiscale(raw: string): { valid: boolean; error?: st
 }
 
 /**
- * Validates a 7-character SDI Recipient Code (Codice Destinatario Fatturazione Elettronica).
+ * Valida un Codice Destinatario SDI da 7 caratteri (Fatturazione Elettronica Agenzia delle Entrate).
  */
 export function validateCodiceSdi(raw: string): { valid: boolean; error?: string } {
   const cleaned = raw.trim().toUpperCase();
@@ -91,7 +91,7 @@ export function roundCurrency(value: number): number {
 }
 
 /**
- * Computes Italian IVA breakdown from taxable base (imponibile).
+ * Calcola la scomposizione IVA italiana a partire dall'imponibile.
  */
 export function calculateVatBreakdown(imponibile: number, vatRate: VatRate): {
   imponibile: number;
@@ -108,7 +108,7 @@ export function calculateVatBreakdown(imponibile: number, vatRate: VatRate): {
 }
 
 /**
- * Computes Ritenuta d'Acconto (20% standard Italian withholding tax for professionals, Art. 25 DPR 600/73).
+ * Calcola la Ritenuta d'Acconto (aliquota ordinaria 20% per professionisti, Art. 25 DPR 600/73).
  */
 export function calculateWithholdingTax(
   imponibile: number,

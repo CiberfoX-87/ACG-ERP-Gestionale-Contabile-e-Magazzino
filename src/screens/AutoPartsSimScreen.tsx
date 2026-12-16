@@ -88,7 +88,7 @@ export const AutoPartsSimScreen: React.FC<AutoPartsSimScreenProps> = ({
         </span>
       </div>
 
-      {/* KPI Strip */}
+      {/* Fascia indicatori KPI */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div className="border border-[#166534] bg-[#050d07] p-3">
           <div className="text-[#22c55e]">Ragione Sociale</div>
@@ -113,7 +113,7 @@ export const AutoPartsSimScreen: React.FC<AutoPartsSimScreenProps> = ({
         </div>
       </div>
 
-      {/* Step-by-Step Interactive Workflow */}
+      {/* Flusso operativo interattivo passo-passo */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
         <div className="border border-[#166534] bg-[#050d07] p-3 space-y-2">
           <div className="text-[#fde047] font-semibold">1. Carica Azienda Ricambi Auto</div>
@@ -167,7 +167,7 @@ export const AutoPartsSimScreen: React.FC<AutoPartsSimScreenProps> = ({
         </div>
       </div>
 
-      {/* Quick Cross-Navigation */}
+      {/* Navigazione rapida verso i moduli correlati */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
@@ -206,7 +206,7 @@ export const AutoPartsSimScreen: React.FC<AutoPartsSimScreenProps> = ({
         </button>
       </div>
 
-      {/* Auto Parts Catalog Preview */}
+      {/* Anteprima catalogo ricambi auto */}
       <div className="border border-[#166534] overflow-x-auto">
         <div className="px-3 py-1.5 bg-[#050d07] border-b border-[#166534] text-xs font-semibold text-[#22d3ee]">
           CATALOGO RICAMBI AUTO ATTIVO ({state.warehouseItems.length} REFERENZE)

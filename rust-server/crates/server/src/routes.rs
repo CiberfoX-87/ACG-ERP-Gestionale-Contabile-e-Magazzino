@@ -23,7 +23,7 @@ pub struct AppContext {
     pub pdl_token: Option<String>,
 }
 
-/// Sanitizes workstation/operator headers to `[A-Z0-9_-]{1,32}` to block control-char / ANSI injection.
+/// Normalizza le intestazioni della postazione e dell'operatore in `[A-Z0-9_-]{1,32}` per prevenire injection ANSI o caratteri di controllo.
 fn sanitize_pdl_id(headers: &HeaderMap, header_name: &str, default_val: &str) -> String {
     headers
         .get(header_name)

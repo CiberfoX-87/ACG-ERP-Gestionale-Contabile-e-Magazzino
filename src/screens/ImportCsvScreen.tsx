@@ -89,7 +89,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
   const [uploadProgress, setUploadProgress] = useState<CsvUploadProgress | null>(null);
   const [lastSummary, setLastSummary] = useState<CsvImportSummary | null>(null);
 
-  // Column Personalization Engine state
+  // Stato motore di personalizzazione mappatura colonne CSV
   const [columnMapping, setColumnMapping] = useState<CsvColumnMapping>({});
   const [columnDefaults, setColumnDefaults] = useState<CsvColumnDefaults>({});
   const [presetName, setPresetName] = useState('');
@@ -112,7 +112,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
     [activeTextForPreview, delimiter]
   );
 
-  // Sync detected headers into auto-detected mapping whenever headers or target change
+  // Sincronizza le intestazioni rilevate con la mappatura automatica al variare di intestazioni o archivio destinazione
   useEffect(() => {
     setColumnMapping((prev) => {
       const auto = autoDetectColumnMapping(target, parsed.headers);
@@ -175,7 +175,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
     }
 
     try {
-      // Read only the first 256 KB slice so opening files up to 300 MB is instantaneous with zero UI freeze
+      // Legge solo i primi 256 KB affinché l'apertura di file fino a 300 MB sia istantanea senza bloccare l'interfaccia
       const sliceBlob = file.slice(0, CSV_PREVIEW_SLICE_BYTES);
       const sliceText = await sliceBlob.text();
       setSelectedFile(file);
@@ -309,7 +309,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
         </div>
       </div>
 
-      {/* Target + Controls & Raw/File Mode */}
+      {/* Destinazione, controlli e modalità testo/file */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs sm:text-[13px]">
         <div className="md:col-span-5 border border-[#166534] bg-[#050d07] p-3 space-y-3">
           <div className="text-[#fde047] font-semibold border-b border-[#14532d] pb-1">
@@ -419,7 +419,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
           </div>
         </div>
 
-        {/* Right: Raw CSV Editor or 300MB File Head Preview */}
+        {/* Destra: editor CSV manuale o anteprima iniziale file fino a 300 MB */}
         <div className="md:col-span-7 border border-[#166534] bg-[#050d07] p-3 flex flex-col gap-2">
           <div className="flex items-center justify-between border-b border-[#14532d] pb-1">
             <label htmlFor="csv-raw" className="text-[#fde047] font-semibold">
@@ -453,7 +453,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
         </div>
       </div>
 
-      {/* Section 3: Column Personalization / Mapping Engine */}
+      {/* Sezione 3: Motore di personalizzazione e mappatura colonne */}
       <div className="border border-[#166534] bg-[#050d07] p-3 space-y-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#14532d] pb-1.5">
           <span className="text-[#fde047] font-semibold">
@@ -572,7 +572,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
         </div>
       </div>
 
-      {/* Section 4: Validation Preview Grid */}
+      {/* Sezione 4: Griglia anteprima validazione */}
       <div className="border border-[#166534] bg-[#050d07] p-3 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-[#14532d] pb-1.5">
           <span className="text-[#22d3ee] font-semibold">
@@ -622,7 +622,7 @@ export const ImportCsvScreen: React.FC<ImportCsvScreenProps> = ({
         </div>
       </div>
 
-      {/* Server Execution Report */}
+      {/* Esito esecuzione importazione su server */}
       {lastSummary && (
         <div className="border border-[#4ade80] bg-[#07190c] p-3 space-y-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">

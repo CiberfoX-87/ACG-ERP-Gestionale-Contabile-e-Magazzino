@@ -35,10 +35,16 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
   - Workflow GitHub Actions `.github/workflows/ci.yml` e `.github/workflows/release.yml` (Linux `x86_64` & `aarch64`, Windows `x64` & `ARM64`, macOS Universal `arm64+x86_64`, bundle Node.js/Web, immagine Docker GHCR e `SHA256SUMS`/`SHA512SUMS` estratti dal changelog), più script locale `scripts/build-release.sh`.
   - Licenza Open Source **Apache License 2.0** (`/LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1), `SECURITY.md`, Issue Templates (`.github/ISSUE_TEMPLATE/`) e Pull Request Template.
 
+### Modificato & Standardizzazione Codice
+- **Commenti sorgente integralmente in italiano**: riscritti in italiano tutti i commenti, blocchi JSDoc/rustdoc e annotazioni tecniche su tutto il repository (`server.ts`, `server/`, `src/`, `client/`, `rust-server/`, `scripts/`, `Makefile`, `configure`, `Dockerfile`, `.github/`).
+- **Pacchetto release locale e CI v2.0.0 (`scripts/build-release.sh`)**: generazione di `acg-erp-server-v2.0.0-web-node.tar.gz`, archivio sorgenti nativi multipiattaforma `acg-erp-native-sources-v2.0.0.tar.gz`, `RELEASE_NOTES.md` estratto dal changelog e manifest `SHA256SUMS.txt` / `SHA512SUMS.txt`.
+
 ### Sicurezza
 - **Cifratura at-rest segreti Mail & Connettori REST**: password SMTP, `clientSecret`, `refreshToken` OAuth2 e `apiKey` dei connettori REST vengono cifrati con chiave derivata ibrida `ML-KEM-768 + X25519 + AES-256-GCM` e mai restituiti alle API pubbliche.
-- **Hardening Anti-SSRF esteso**: blocco di host `localhost`, `.local`, `.internal`, IP privati/link-local (`169.254.169.254`, `10.x`, `172.16-31.x`, `192.168.x`, `::1`, `fc00::/7`) al salvataggio dei connettori REST ed endpoint token OAuth2, oltre al rifiuto dei redirect `3xx` in fase di fetch.
-- **Estensione blocklist file interni su `server.ts`**: bloccato accesso HTTP diretto a `/Dockerfile`, `/docker-compose.yml`, `/.dockerignore`, `/LICENSE`, `/SECURITY.md`, `/CODE_OF_CONDUCT.md`, `/scripts` e `/.github` (HTTP `403` tracciato su `SYS_ADMIN`).
+- **Hardening Anti-SSRF & Header Email**: blocco di host `localhost`, `.local`, `.internal`, IP privati/link-local (`169.254.169.254`, `10.x`, `172.16-31.x`, `192.168.x`, `::1`, `fc00::/7`) su connettori REST ed endpoint OAuth2, rifiuto redirect `3xx` e sanitizzazione `fromName` (`["\\<>]`) su `server/mailService.ts`.
+- **Protezione Esportazione Portabilità GDPR & Blocco File Interni (`server.ts`)**: estesa l'autenticazione amministratore Bearer (con audit log `SYS_ADMIN`) su `GET /api/gdpr/subject/:partnerId/export` e bloccato l'accesso HTTP a tutti i file `/.env*` (inclusi `.env.example`, `.env.local`), `/release-artifacts`, `/dist-server`, `/Dockerfile`, `/docker-compose.yml`, `/.dockerignore`, `/LICENSE`, `/SECURITY.md`, `/CODE_OF_CONDUCT.md`, `/scripts` e `/.github` (HTTP `403`).
+- **Prevenzione Prototype Pollution & Formula Injection CSV**: bloccate le chiavi prototipali (`__proto__`, `constructor`, `prototype`) in `csvEngine.ts` (oggetti `Object.create(null)`) e `externalApi.ts` (`Object.hasOwn`); aggiunta neutralizzazione automatica formule su `generateCsvContent` (`src/utils/accountingEngine.ts`).
+- **Hardening Server Nativo Rust (`/rust-server/`)**: politica fail-closed su `ACG_PDL_TOKEN` (almeno 16 caratteri richiesti salvo esplicito `ACG_ALLOW_INSECURE_DEV=true`), guardia RAII `TempFileGuard` per la pulizia garantita dei file temporanei cifrati GnuPG e sanitizzazione dei messaggi d'errore interni verso i client.
 - **Hardening Container & Healthcheck**: aggiunti `cap_drop: [ALL]`, `no-new-privileges:true` e `HEALTHCHECK` sia su `docker-compose.yml` Node.js sia su `rust-server/deploy/`.
 
 ---

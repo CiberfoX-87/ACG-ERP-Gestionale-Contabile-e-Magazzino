@@ -20,7 +20,7 @@ test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and ato
     const db = new ErpDatabase(tmpFile);
     const initialCount = db.getState().journalEntries.length;
 
-    // 1. Rejects unbalanced Partita Doppia
+    // 1. Rifiuta scritture Partita Doppia sbilanciate
     assert.throws(
       () =>
         db.postJournalEntry({
@@ -36,7 +36,7 @@ test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and ato
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF4102'
     );
 
-    // 2. Rejects invalid Italian P.IVA
+    // 2. Rifiuta Partita IVA italiana non valida
     assert.throws(
       () =>
         db.upsertPartner({
@@ -59,12 +59,12 @@ test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and ato
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF3201'
     );
 
-    // 3. Rejects negative stock movement
+    // 3. Rifiuta movimento di scarico con giacenza negativa
     assert.throws(
       () =>
         db.registerStockMovement({
           date: '2026-11-19',
-          itemId: 'wh-6', // currently 0 CF
+          itemId: 'wh-6', // attualmente 0 CF
           type: 'SCARICO',
           quantity: 5,
           unitCost: 26.5,
@@ -73,12 +73,12 @@ test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and ato
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF5104'
     );
 
-    // 4. Atomic schedule settlement creates Prima Nota entry and persists to disk
+    // 4. Il saldo atomico scadenze genera registrazione Prima Nota e persiste su disco
     const res = db.settleScheduleItem('sc-1', '2026-11-19');
     assert.match(res.message, /CPC6205/);
     assert.equal(db.getState().journalEntries.length, initialCount + 1);
 
-    // 5. Reload from disk confirms persistence
+    // 5. Il ricaricamento da disco conferma la persistenza
     const dbReloaded = new ErpDatabase(tmpFile);
     assert.equal(dbReloaded.getState().journalEntries.length, initialCount + 1);
     const settled = dbReloaded.getState().scheduleItems.find((s) => s.id === 'sc-1');
@@ -95,9 +95,9 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
     const beforeJournals = db.getState().journalEntries.length;
     const beforeSchedules = db.getState().scheduleItems.length;
 
-    // 1. Transmit existing draft invoice FV-2026-234 (already linked to je-11/sc-7) -> no duplicate posting
+    // 1. Trasmette bozza fattura esistente FV-2026-234 (già collegata a je-11/sc-7) -> nessuna doppia registrazione
     const draft = db.getState().invoices.find((i) => i.sdiStatus === 'BOZZA');
-    assert.ok(draft, 'Expected seeded draft invoice');
+    assert.ok(draft, 'Attesa fattura in bozza iniziale');
     const sdiRes = db.sendInvoiceToSdi(draft.id);
     assert.match(sdiRes.message, /CPC7205/);
     const transmitted = sdiRes.state.invoices.find((i) => i.id === draft.id)!;
@@ -105,7 +105,7 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
     assert.ok(transmitted.sdiIdentifier?.startsWith('SDI-'));
     assert.equal(db.getState().journalEntries.length, beforeJournals);
 
-    // 1b. Newly created ordinary invoice auto-posts Prima Nota + Scadenzario upon SDI transmission
+    // 1b. Nuova fattura ordinaria genera automaticamente Prima Nota e Scadenzario alla trasmissione SDI
     const client = db.getState().partners.find((p) => p.type === 'CLIENTE')!;
     const ordCreated = db.createInvoice({
       documentTipo: 'TD01',
@@ -133,7 +133,7 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
     assert.equal(db.getState().journalEntries.length, beforeJournals + 1);
     assert.equal(db.getState().scheduleItems.length, beforeSchedules + 1);
 
-    // 2. Create passive Reverse Charge TD16 invoice and transmit -> double VAT 1150 / 2150
+    // 2. Crea fattura passiva Reverse Charge TD16 e trasmette -> doppia annotazione IVA 1150 / 2150
     const supplier = db.getState().partners.find((p) => p.type === 'FORNITORE')!;
     const rcCreated = db.createInvoice({
       documentTipo: 'TD16',
@@ -169,7 +169,7 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
     assert.ok(lastEntry.lines.some((l) => l.accountCode === '2150' && l.credit === 220));
     assert.equal(rcSent.journalEntryId, lastEntry.id);
 
-    // 3. DDT creation with insufficient stock fails atomically without partial deduction
+    // 3. Creazione DDT con giacenza insufficiente fallisce atomicamente senza scarichi parziali
     const wh1 = db.getState().warehouseItems.find((w) => w.id === 'wh-1')!;
     const qtyBeforeFail = wh1.quantity;
     assert.throws(
@@ -204,7 +204,7 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
       qtyBeforeFail
     );
 
-    // 4. Valid DDT creation deducts stock and converts 1-click to BOZZA invoice
+    // 4. Creazione DDT valida scala il magazzino e converte in 1 clic in fattura BOZZA
     const ddtRes = db.createDdt({
       issueDate: '2026-11-19',
       partnerId: db.getState().partners.find((p) => p.type === 'CLIENTE')!.id,
@@ -236,7 +236,7 @@ test('ErpDatabase handles SDI transmission, Reverse Charge double-VAT posting, D
     assert.equal(convRes.invoice.sdiStatus, 'BOZZA');
     assert.equal(convRes.invoice.linkedDdtId, ddtRes.ddt.id);
 
-    // 5. Customization persistence across reload
+    // 5. Persistenza personalizzazioni dopo ricaricamento da disco
     db.updateCustomization({
       terminalTheme: 'AMBRA_P3',
       pdfLayout: 'MODERNO_INDUSTRIALE',
@@ -256,17 +256,17 @@ test('ErpDatabase handles Company P.IVA/Ragione Sociale customization, barcode e
   try {
     const db = new ErpDatabase(tmpFile);
 
-    // 1. Company profile rejects invalid P.IVA checksum
+    // 1. Profilo azienda rifiuta P.IVA con cifra di controllo errata
     assert.throws(
       () =>
         db.updateCompanyProfile({
           ragioneSociale: 'Nuova Industria S.p.A.',
-          partitaIva: '08291430960', // invalid Luhn digit
+          partitaIva: '08291430960', // cifra di controllo non valida
         }),
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF7712'
     );
 
-    // 2. Valid company update persists across reload
+    // 2. Aggiornamento azienda valido persiste dopo ricaricamento
     const compRes = db.updateCompanyProfile({
       ragioneSociale: 'Nuova Industria Lombarda S.p.A.',
       partitaIva: '08291430968',
@@ -278,12 +278,12 @@ test('ErpDatabase handles Company P.IVA/Ragione Sociale customization, barcode e
     assert.equal(reloadedComp.getState().company.ragioneSociale, 'Nuova Industria Lombarda S.p.A.');
     assert.equal(reloadedComp.getState().company.partitaIva, '08291430968');
 
-    // 3. Rejects duplicate barcode across different SKUs
+    // 3. Rifiuta barcode duplicato tra SKU differenti
     assert.throws(
       () =>
         db.addWarehouseItem({
           sku: 'DUP-EAN-TEST',
-          barcode: '8004582000016', // already assigned to wh-1
+          barcode: '8004582000016', // già assegnato a wh-1
           name: 'Test duplicato',
           category: 'Test',
           unit: 'PZ',
@@ -297,7 +297,7 @@ test('ErpDatabase handles Company P.IVA/Ragione Sociale customization, barcode e
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF5011'
     );
 
-    // 4. CSV Import for MAGAZZINO inserts new items and updates existing SKU on UPDATE mode
+    // 4. Importazione CSV MAGAZZINO inserisce nuovi articoli e aggiorna SKU esistenti in modalità UPDATE
     const whBefore = db.getState().warehouseItems.length;
     const csvWhRes = db.importCsvRecords({
       target: 'MAGAZZINO',
@@ -318,7 +318,7 @@ test('ErpDatabase handles Company P.IVA/Ragione Sociale customization, barcode e
       160
     );
 
-    // 5. CSV Import for PRIMA_NOTA rejects invalid account codes gracefully per-row while importing valid ones
+    // 5. Importazione CSV PRIMA_NOTA scarta singole righe con conti errati importando le valide
     const jeBefore = db.getState().journalEntries.length;
     const csvJeRes = db.importCsvRecords({
       target: 'PRIMA_NOTA',
@@ -345,12 +345,12 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
   const tmpCsv = path.join(os.tmpdir(), `erp-stream-${Date.now()}.csv`);
 
   try {
-    // 1. Admin Auth first-run claim, login, tamper rejection & ENV mode
+    // 1. Admin Auth prima inizializzazione, login, blocco manomissioni e modalità ENV
     const auth = new AdminAuthService(tmpAdmin, '', tmpConfig);
     assert.equal(auth.getMode(), 'UNCLAIMED');
 
     assert.throws(
-      () => auth.claimInitialPassword('123'), // too short (< 6 chars)
+      () => auth.claimInitialPassword('123'), // troppo corta (< 6 caratteri)
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9104'
     );
 
@@ -359,13 +359,13 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     assert.equal(auth.verifyBearerToken(`Bearer ${claimed.token}`), true);
     assert.equal(auth.verifyBearerToken(`Bearer ${claimed.token}0`), false);
 
-    // Second claim must fail
+    // La seconda inizializzazione deve fallire
     assert.throws(
       () => auth.claimInitialPassword('OtherPass99'),
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9101'
     );
 
-    // Wrong login rejected, correct login accepted
+    // Accesso errato rifiutato, accesso corretto consentito
     assert.throws(
       () => auth.login('WrongPassword'),
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9102'
@@ -373,13 +373,13 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     const logged = auth.login('SuperAdmin2026!');
     assert.equal(auth.verifyBearerToken(`Bearer ${logged.token}`), true);
 
-    // Disk reload preserves claimed password without exposing plaintext
+    // Il ricaricamento da disco preserva la password registrata senza testo in chiaro
     const authReloaded = new AdminAuthService(tmpAdmin, '', tmpConfig);
     assert.equal(authReloaded.getMode(), 'CLAIMED');
     const rawAdminFile = fs.readFileSync(tmpAdmin, 'utf-8');
     assert.equal(rawAdminFile.includes('SuperAdmin2026!'), false);
 
-    // Dedicated configuration file (adminPassword) overrides CLAIMED and supports live edit
+    // Il file di configurazione dedicato (adminPassword) prevale su CLAIMED e supporta modifica a caldo
     fs.writeFileSync(tmpConfig, JSON.stringify({ adminPassword: 'FileConfigPass!2026' }), 'utf-8');
     assert.equal(authReloaded.getMode(), 'CONFIG_FILE');
     assert.equal(
@@ -391,7 +391,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9107'
     );
 
-    // Dedicated configuration file also supports scrypt adminPasswordHash + salt
+    // Il file di configurazione dedicato supporta anche hash scrypt adminPasswordHash + salt
     const cfgSalt = 'config_salt_2026';
     const cfgHash = crypto.scryptSync('HashedCfgPass!26', cfgSalt, 64).toString('hex');
     fs.writeFileSync(
@@ -405,12 +405,12 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
       true
     );
 
-    // ENV passcode overrides both config file and claimed mode
+    // La password in ENV prevale sia sul file config sia sulla modalità claimed
     const envAuth = new AdminAuthService(tmpAdmin + '.unused', 'EnvSecretPass!9', tmpConfig);
     assert.equal(envAuth.getMode(), 'ENV');
     assert.equal(envAuth.verifyBearerToken(`Bearer ${envAuth.login('EnvSecretPass!9').token}`), true);
 
-    // 2. systemName cannot be altered via updateCustomization, only via updateSystemName
+    // 2. systemName non può essere alterato tramite updateCustomization, solo tramite updateSystemName
     const db = new ErpDatabase(tmpDb);
     db.updateCustomization({ systemName: 'BYPASS_ATTEMPT' });
     assert.equal(db.getState().customization.systemName, 'ACG ERP SERVER');
@@ -420,7 +420,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     const dbReloaded = new ErpDatabase(tmpDb);
     assert.equal(dbReloaded.getState().customization.systemName, 'ROSSI ERP SERVER');
 
-    // 3. Multi-bank management & invoice bank selection in FatturaPA XML
+    // 3. Gestione multi-banca e selezione conto su FatturaPA XML
     assert.throws(
       () =>
         db.updateCompanyProfile({
@@ -496,7 +496,7 @@ test('AdminAuthService, protected systemName, multi-bank accounts, and streaming
     assert.match(xml, /<IBAN>IT60X0306920700100000019283<\/IBAN>/);
     assert.match(xml, /<BIC>BCITITMM<\/BIC>/);
 
-    // 4. Streaming CSV file import (> 500 rows, verifying O(1) streaming without 500-row cap) with custom columns
+    // 4. Importazione file CSV in streaming (> 500 righe, verifica streaming O(1) senza limite 500 righe) con mappatura colonne
     const lines: string[] = ['cod_interno;descr_estesa;giac_attuale;cmp_netto'];
     for (let i = 1; i <= 650; i++) {
       lines.push(`STRM-${i};Articolo Streaming #${i};${i % 50};"4,50"`);
@@ -552,7 +552,7 @@ test('AdminAuthService locks out repeated invalid login attempts with CPF9108', 
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9108' && err.status === 429
     );
 
-    // Even valid password is blocked during active lockout window
+    // Anche la password valida è bloccata durante la finestra di blocco attiva
     assert.throws(
       () => auth.login('LockoutTest2026!'),
       (err: unknown) => err instanceof ErpServerError && err.code === 'CPF9108' && err.status === 429
@@ -576,7 +576,7 @@ test('QuantumCryptoService provides ML-KEM-768 + X25519 + ML-DSA-65 roundtrip an
     assert.ok(sealed.startsWith('PQC1:'));
     assert.equal(sealed.includes('TopSecretSmtpPass'), false);
     assert.equal(pqc.unsealSecret(sealed, 'mail:smtpPassword'), 'TopSecretSmtpPass!2026');
-    // Context AAD mismatch fails decryption cleanly
+    // La mancata corrispondenza AAD di contesto fallisce la decifratura in modo pulito
     assert.equal(pqc.unsealSecret(sealed, 'wrong:context'), '');
 
     const rt = pqc.runSelfTest();
@@ -622,7 +622,7 @@ test('AuditLogger maintains dual APP/SYS_ADMIN SHA3-512 hash chain, redacts secr
     assert.equal(appLogs[0].details.includes('MySecret123'), false);
     assert.match(appLogs[0].entryHash, /^[0-9a-f]{128}$/);
 
-    // Tamper on disk and reload -> verifyChain must fail
+    // Manomissione su disco e ricaricamento -> verifyChain deve fallire
     const raw = JSON.parse(fs.readFileSync(tmpLog, 'utf-8')) as { entries: { details: string }[] };
     raw.entries[0].details = 'TAMPERED_DETAILS';
     fs.writeFileSync(tmpLog, JSON.stringify(raw), 'utf-8');
@@ -640,7 +640,7 @@ test('MailService seals secrets at rest, validates addresses/SSRF OAuth URLs, an
   try {
     const mail = new MailService(tmpMail);
 
-    // Rejects private/localhost OAuth2 token URL (SSRF)
+    // Rifiuta URL token OAuth2 su IP privato/localhost (SSRF)
     assert.throws(
       () =>
         mail.updateConfig({
@@ -673,7 +673,7 @@ test('MailService seals secrets at rest, validates addresses/SSRF OAuth URLs, an
     assert.equal(diskContent.includes('RefreshTokenOAuth'), false);
     assert.match(diskContent, /PQC1:/);
 
-    // Rejects header-injection / invalid email
+    // Rifiuta header injection / email non valida
     await assert.rejects(
       () =>
         mail.sendMail({
@@ -703,16 +703,16 @@ test('ExternalApiService enforces SHA3-512 scoped API keys and blocks SSRF conne
     const created = ext.createApiKey('B2B Listini', ['items:read']);
     assert.ok(created.plainTextKey.startsWith('acg_ext_'));
 
-    // Disk must store SHA3-512 (128 hex chars), not plaintext key
+    // Il disco deve salvare SHA3-512 (128 caratteri hex), mai la chiave in chiaro
     const diskText = fs.readFileSync(tmpExt, 'utf-8');
     assert.equal(diskText.includes(created.plainTextKey), false);
     assert.ok(diskText.includes(hashSha3_512(created.plainTextKey)));
 
-    // Scope enforcement
+    // Verifica scope
     assert.ok(ext.verifyApiKey(created.plainTextKey, 'items:read'));
     assert.equal(ext.verifyApiKey(created.plainTextKey, 'prices:write'), null);
 
-    // SSRF protections at save-time
+    // Protezioni anti-SSRF al salvataggio
     for (const ssrfUrl of [
       'http://127.0.0.1:8080/items',
       'http://localhost:3000/api/state',
@@ -725,7 +725,20 @@ test('ExternalApiService enforces SHA3-512 scoped API keys and blocks SSRF conne
       );
     }
 
-    // Valid connector seals apiKey on disk
+    // Blocco chiavi prototipali nella configurazione dei campi mappati
+    for (const badField of ['__proto__', 'constructor', 'prototype']) {
+      assert.throws(
+        () =>
+          ext.upsertConnector({
+            name: 'Campo Non Valido',
+            endpointUrl: 'https://api.ricambiauto.example.it/v1/catalog',
+            skuField: badField,
+          }),
+        (err: unknown) => err instanceof ErpServerError && err.code === 'CPF8307'
+      );
+    }
+
+    // Connettore valido cifra apiKey su disco
     ext.upsertConnector({
       name: 'Fornitore Bosch API',
       endpointUrl: 'https://api.ricambiauto.example.it/v1/catalog',
@@ -735,7 +748,7 @@ test('ExternalApiService enforces SHA3-512 scoped API keys and blocks SSRF conne
     assert.equal(afterDisk.includes('BoschSecretFeedKey'), false);
     assert.match(afterDisk, /PQC1:/);
 
-    // Revoking key invalidates access
+    // La revoca invalida immediatamente l'accesso
     ext.revokeApiKey(created.keySummary.id);
     assert.equal(ext.verifyApiKey(created.plainTextKey, 'items:read'), null);
   } finally {
@@ -761,7 +774,7 @@ test('Auto Parts scenario, GDPR Art. 15/17/20/33 workflows, and NIS2 assessment 
     const gdpr = new GdprComplianceService(tmpGdpr);
     const pqc = new QuantumCryptoService(tmpVault);
 
-    // 1. Load Automotive Spare Parts scenario & apply REST SKU/price updates
+    // 1. Carica scenario Autoricambi Auto e applica aggiornamenti REST SKU/prezzi
     const scenario = db.loadAutoPartsScenario();
     assert.match(scenario.state.company.ragioneSociale, /Autoricambi Italia/);
     assert.ok(scenario.state.warehouseItems.some((i) => i.oemCode === '1K0615301AA'));
@@ -783,7 +796,7 @@ test('Auto Parts scenario, GDPR Art. 15/17/20/33 workflows, and NIS2 assessment 
     assert.equal(syncRes.syncResult.updatedCount, 1);
     assert.equal(syncRes.syncResult.createdCount, 1);
 
-    // 2. GDPR Art. 15/20 portability export & Art. 17 anonymization preserving accounting entries
+    // 2. Esportazione portabilità GDPR Art. 15/20 e pseudonimizzazione Art. 17 preservando le scritture contabili
     const partnerId = db.getState().partners[0].id;
     const journalCountBefore = db.getState().journalEntries.length;
     const portability = db.exportPartnerGdprData(partnerId);
@@ -796,7 +809,7 @@ test('Auto Parts scenario, GDPR Art. 15/17/20/33 workflows, and NIS2 assessment 
     assert.equal(anonPartner.email, '');
     assert.equal(anon.state.journalEntries.length, journalCountBefore);
 
-    // 3. GDPR Art. 33 breach + Art. 5 retention sweep + NIS2 report
+    // 3. Data Breach GDPR Art. 33 + controllo retention Art. 5 + report NIS2
     const breach = gdpr.recordBreach({
       reportedBy: 'DPO',
       severity: 'BASSA',

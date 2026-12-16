@@ -50,11 +50,11 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState('TUTTE');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Settle target
+  // Scadenza selezionata per il saldo
   const [settlingItem, setSettlingItem] = useState<ScheduleItem | null>(null);
   const [paidDate, setPaidDate] = useState(REFERENCE_TODAY);
 
-  // Create form
+  // Modulo creazione nuova scadenza
   const [newDir, setNewDir] = useState<ScheduleDirection>('PASSIVA');
   const [newPartnerId, setNewPartnerId] = useState(state.partners[0]?.id ?? '');
   const [newDocNum, setNewDocNum] = useState('');
@@ -365,7 +365,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Aging Summary Strip */}
+      {/* Barra riepilogo scadenze e aging */}
       <div className="border border-[#166534] bg-[#050d07] px-3 py-2 flex flex-wrap items-center justify-between gap-4 text-xs">
         <span>
           CREDITI CLIENTI:{' '}
@@ -388,7 +388,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
         </span>
       </div>
 
-      {/* Filters */}
+      {/* Barra filtri */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#166534]">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -470,7 +470,7 @@ export const ScheduleScreen: React.FC<ScheduleScreenProps> = ({
         </div>
       </div>
 
-      {/* Subfile Table */}
+      {/* Tabella subfile scadenzario */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
           <thead>

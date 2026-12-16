@@ -185,7 +185,7 @@ export const AuditLogsScreen: React.FC<AuditLogsScreenProps> = ({
         </div>
       </div>
 
-      {/* Admin Unlock Prompt for SYS_ADMIN / ALL */}
+      {/* Richiesta sblocco amministratore per flussi SYS_ADMIN / ALL */}
       {requiresAdmin && !adminUnlocked && (
         <form
           onSubmit={handleUnlockAdmin}
@@ -225,7 +225,7 @@ export const AuditLogsScreen: React.FC<AuditLogsScreenProps> = ({
         </div>
       )}
 
-      {/* Entries Table */}
+      {/* Tabella voci log di audit */}
       <div className="overflow-x-auto border border-[#166534]">
         <table className="w-full text-left border-collapse text-xs">
           <thead>

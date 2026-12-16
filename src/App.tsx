@@ -163,7 +163,7 @@ export default function App() {
     [navigateTo]
   );
 
-  // Global HID USB/Bluetooth Barcode Reader listener when user is not typing inside an input
+  // Listener globale per lettori barcode HID USB/Bluetooth quando l'utente non sta digitando in un campo input
   useBarcodeScanner({
     enabled: Boolean(state && !preview && !barcodeModalOpen && !helpModalOpen),
     onScan: (code) => {

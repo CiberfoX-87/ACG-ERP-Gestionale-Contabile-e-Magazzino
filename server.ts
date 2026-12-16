@@ -45,7 +45,7 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
 
-  // Baseline security headers for every HTTP response
+  // Intestazioni di sicurezza di base per ogni risposta HTTP
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -73,7 +73,7 @@ async function startServer() {
     req.ip ||
     'local';
 
-  // Prevent Vite dev middleware or static servers from exposing sensitive config, source, or data files
+  // Impedisce al middleware Vite o al server statico di esporre configurazioni, sorgenti o dati sensibili
   app.use((req, res, next) => {
     let decodedPath: string;
     try {
@@ -96,6 +96,8 @@ async function startServer() {
       '/client',
       '/rust-server',
       '/scripts',
+      '/release-artifacts',
+      '/dist-server',
       '/.env',
       '/.git',
       '/.github',
@@ -120,6 +122,7 @@ async function startServer() {
     ];
     const isBlocked =
       sanitizedSlash.includes('..') ||
+      normalizedPath.startsWith('/.env') ||
       blockedPrefixes.some(
         (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
       );
@@ -192,7 +195,7 @@ async function startServer() {
     res.status(500).json({ ok: false, code: 'CPF9999', error: 'CPF9999: Errore interno server.' });
   };
 
-  // Authoritative Server API Routes
+  // Rotte API autorevoli del server
   app.get('/api/state', (_req, res) => {
     const session = sessionMeta();
     res.json({
@@ -204,7 +207,7 @@ async function startServer() {
     });
   });
 
-  // Admin Authentication & System Name Protection
+  // Autenticazione amministratore e protezione denominazione sistema
   app.get('/api/admin/status', (_req, res) => {
     res.json({
       ok: true,
@@ -678,7 +681,7 @@ async function startServer() {
     }
   });
 
-  // Inline CSV upload (small pasted text up to 500 rows)
+  // Caricamento CSV inline (testo incollato fino a 500 righe)
   app.post('/api/import/csv', (req, res) => {
     try {
       const result = db.importCsvRecords(req.body ?? {});
@@ -699,7 +702,7 @@ async function startServer() {
     }
   });
 
-  // Chunked streaming CSV upload up to 300 MB
+  // Caricamento CSV in streaming a blocchi fino a 300 MB
   app.post('/api/import/csv/init', async (req, res) => {
     try {
       cleanupStaleUploads();
@@ -857,7 +860,7 @@ async function startServer() {
   });
 
   // =========================================================================
-  // LOG APPLICATIVI & LOG AMMINISTRATORI DI SISTEMA (NIS2 Tamper-Evident)
+  // LOG APPLICATIVI E LOG AMMINISTRATORI DI SISTEMA (NIS2 a prova di manomissione)
   // =========================================================================
   app.get('/api/logs', (req, res) => {
     const reqStream = typeof req.query.stream === 'string' ? req.query.stream.toUpperCase() : 'APP';
@@ -933,7 +936,7 @@ async function startServer() {
       sourceIp: actorIp(req),
       action: `Export archivio log (${reqStream})`,
       outcome: 'SUCCESS',
-      details: `Esportati ${entries.length} record con prova integrità SHA-256.`,
+      details: `Esportati ${entries.length} record con prova integrità SHA3-512.`,
       nis2Tag: 'ART21-LOG',
     });
     res.json({
@@ -1056,7 +1059,7 @@ async function startServer() {
   });
 
   // =========================================================================
-  // REST API ESTERNA PREZZI & CODICI ARTICOLI (INBOUND API + OUTBOUND SYNC)
+  // REST API ESTERNA PREZZI E CODICI ARTICOLI (API IN INGRESSO + SINCRONIZZAZIONE IN USCITA)
   // =========================================================================
   const extractExtKey = (req: express.Request): string | undefined => {
     const headerKey = req.headers['x-api-key'];
@@ -1451,7 +1454,7 @@ async function startServer() {
   });
 
   // =========================================================================
-  // GDPR COMPLIANCE (REG. UE 2016/679) & QUANTUM-READY CRYPTOGRAPHY (PQC)
+  // CONFORMITÀ GDPR (REG. UE 2016/679) E CRITTOGRAFIA QUANTUM-READY (PQC)
   // =========================================================================
   app.get('/api/gdpr/report', (req, res) => {
     const report = gdprService.evaluate({
@@ -1480,14 +1483,32 @@ async function startServer() {
 
   app.get('/api/gdpr/subject/:partnerId/export', (req, res) => {
     try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        auditLogger.logSysAdmin({
+          severity: 'WARN',
+          category: 'GDPR_PORTABILITA',
+          code: 'CPF9102',
+          actor: 'NON_AUTENTICATO',
+          workstation: sessionMeta().workstation,
+          sourceIp: actorIp(req),
+          action: `Export portabilità dati Art. 15/20 negato (${req.params.partnerId})`,
+          outcome: 'DENIED',
+          details: 'Richiesta esportazione dati personali interessato rifiutata senza token admin/DPO.',
+          nis2Tag: 'GDPR-ART20',
+        });
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore / DPO richiesta per esportare i dati interessato (Art. 15/20 GDPR).',
+        });
+        return;
+      }
       const dataExport = db.exportPartnerGdprData(req.params.partnerId);
       auditLogger.logSysAdmin({
         severity: 'INFO',
         category: 'GDPR_PORTABILITA',
         code: 'CPC9503',
-        actor: adminAuth.verifyBearerToken(req.headers.authorization)
-          ? 'ACG_ADMIN'
-          : sessionMeta().user,
+        actor: 'ACG_ADMIN',
         workstation: sessionMeta().workstation,
         sourceIp: actorIp(req),
         action: `Export portabilità dati Art. 15/20 (${req.params.partnerId})`,
@@ -1635,7 +1656,7 @@ async function startServer() {
     });
   });
 
-  // Frontend Serving (Vite middleware in dev, dist/ static in production)
+  // Erogazione frontend (middleware Vite in sviluppo, cartella dist/ statica in produzione)
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));

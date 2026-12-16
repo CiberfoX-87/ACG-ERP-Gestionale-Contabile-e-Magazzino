@@ -16,3 +16,5 @@ client/apple/build/
 rust-server/target/
 data/*.json
 data/csv-uploads/
+dist-server/
+release-artifacts/

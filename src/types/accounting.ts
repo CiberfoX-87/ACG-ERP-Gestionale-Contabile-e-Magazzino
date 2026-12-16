@@ -9,7 +9,7 @@ export interface Account {
   code: string;
   name: string;
   section: AccountSection;
-  ceeCode: string; // e.g. "SP C.II.1", "CE A.1", "CE B.6"
+  ceeCode: string; // es. "SP C.II.1", "CE A.1", "CE B.6"
   description?: string;
 }
 

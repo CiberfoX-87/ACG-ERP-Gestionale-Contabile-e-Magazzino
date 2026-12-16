@@ -121,7 +121,7 @@ export const MenuScreen: React.FC<MenuScreenProps> = ({
         </div>
       </section>
 
-      {/* Right: Live Server Ledger & Inventory Snapshot Box */}
+      {/* Destra: riepilogo in tempo reale di contabilità e magazzino su server */}
       <section className="lg:col-span-5 border border-[#166534] bg-[#050d07] p-4 space-y-4">
         <div className="flex items-center justify-between border-b border-[#166534] pb-2">
           <span className="text-[#22d3ee] font-semibold">SITUAZIONE ARCHIVI SERVER</span>

@@ -9,9 +9,8 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copia src/assets in dist/ affinché gli URL relativi alla root come
+      // "/src/assets/images/..." continuino a risolversi in produzione. Non rimuovere.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -34,10 +33,10 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      // L'HMR è disabilitato in AI Studio tramite la variabile ambiente DISABLE_HMR.
+      // Non modificare: il file watching è disabilitato per evitare sfarfallii durante le modifiche.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      // Disabilita il file watching quando DISABLE_HMR è true per risparmiare CPU durante le modifiche.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

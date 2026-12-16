@@ -103,13 +103,13 @@ function drawDocumentHeader(
   const margin = 14;
 
   if (cust.pdfLayout === 'MODERNO_INDUSTRIALE') {
-    // Full-bleed colored top header banner
+    // Fascia superiore colorata a tutta larghezza
     doc.setFillColor(...primary);
     doc.rect(0, 0, pageWidth, 28, 'F');
     doc.setFillColor(...accent);
     doc.rect(0, 28, pageWidth, 1.8, 'F');
 
-    // Monogram pill box
+    // Riquadro monogramma aziendale
     doc.setFillColor(...accent);
     doc.roundedRect(margin, 5, 18, 18, 2, 2, 'F');
     doc.setTextColor(255, 255, 255);
@@ -170,7 +170,7 @@ function drawDocumentHeader(
     return 29;
   }
 
-  // CLASSICO_FORMALE (default)
+  // CLASSICO_FORMALE (predefinito)
   doc.setFillColor(...tintColor(primary, 0.94));
   doc.roundedRect(margin, 10, 18, 18, 1.5, 1.5, 'F');
   doc.setDrawColor(...accent);
@@ -193,7 +193,7 @@ function drawDocumentHeader(
     25.2
   );
 
-  // Right document title badge
+  // Riquadro destro titolo documento
   doc.setFillColor(...primary);
   doc.rect(pageWidth - margin - 68, 10, 68, 18, 'F');
   doc.setTextColor(255, 255, 255);
@@ -259,7 +259,7 @@ function finalizePdf(
 }
 
 /**
- * Generates Fattura di Cortesia PDF (with Reverse Charge legal clauses, SDI tracking, & IBAN box).
+ * Genera il PDF della Fattura di Cortesia (con clausole Reverse Charge, tracciamento SDI e riquadro IBAN).
  */
 export function generateCourtesyInvoicePdf(
   invoice: ElectronicInvoice,
@@ -288,7 +288,7 @@ export function generateCourtesyInvoicePdf(
     formatItalianDate(invoice.issueDate)
   );
 
-  // Watermark if enabled
+  // Filigrana di cortesia o bozza se abilitata
   if (cust.courtesyWatermark) {
     doc.saveGraphicsState();
     doc.setTextColor(232, 236, 240);
@@ -303,7 +303,7 @@ export function generateCourtesyInvoicePdf(
     doc.restoreGraphicsState();
   }
 
-  // Recipient & Transmission Cards
+  // Riquadri destinatario e dati trasmissione
   const boxW = (pageWidth - margin * 2 - 6) / 2;
   doc.setFillColor(...tintColor(primary, 0.96));
   doc.setDrawColor(203, 213, 225);
@@ -340,7 +340,7 @@ export function generateCourtesyInvoicePdf(
     y + 26
   );
 
-  // Right card: FatturaPA / SDI metadata
+  // Riquadro destro: metadati FatturaPA / SDI
   const rx = margin + boxW + 9;
   doc.setFont(cust.pdfFontFamily, 'bold');
   doc.setFontSize(8.2);
@@ -359,7 +359,7 @@ export function generateCourtesyInvoicePdf(
 
   y += 37;
 
-  // Causale strip
+  // Riga causale documento
   if (invoice.causale) {
     doc.setFont(cust.pdfFontFamily, 'bold');
     doc.setFontSize(8.5);
@@ -368,7 +368,7 @@ export function generateCourtesyInvoicePdf(
     y += 5;
   }
 
-  // Lines table
+  // Tabella righe documento
   const totals = calculateInvoiceTotals(
     invoice.lines,
     invoice.reverseCharge,
@@ -422,7 +422,7 @@ export function generateCourtesyInvoicePdf(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   y = ((doc as any).lastAutoTable?.finalY ?? y + 40) + 6;
 
-  // Reverse Charge Legal Clause
+  // Clausola legale Inversione Contabile (Reverse Charge)
   if (invoice.reverseCharge) {
     const rcInfo = getReverseChargeEntry(invoice.reverseChargeNatura);
     doc.setFillColor(254, 249, 195);
@@ -447,7 +447,7 @@ export function generateCourtesyInvoicePdf(
     y += 21;
   }
 
-  // Summary IVA + Totals Box side-by-side
+  // Riepilogo IVA e riquadro totali affiancati
   autoTable(doc, {
     startY: y,
     margin: { left: margin, right: pageWidth / 2 + 4 },
@@ -498,7 +498,7 @@ export function generateCourtesyInvoicePdf(
     ? `${selectedBank.bankName}${selectedBank.bicSwift ? ` (BIC: ${selectedBank.bicSwift})` : ''} · IBAN: ${resolvedIban}`
     : `IBAN Aziendale: ${resolvedIban}`;
 
-  // Payment IBAN box
+  // Riquadro coordinate bancarie e pagamento
   if (cust.showPaymentBox) {
     doc.setDrawColor(203, 213, 225);
     doc.roundedRect(margin, y, pageWidth - margin * 2, 18, 1.5, 1.5, 'S');
@@ -585,7 +585,7 @@ export function generateCourtesyInvoicePdf(
 }
 
 /**
- * Generates Documento di Trasporto (DDT ex D.P.R. 472/96) PDF.
+ * Genera il PDF del Documento di Trasporto (DDT ex D.P.R. 472/96).
  */
 export function generateDdtPdf(
   ddt: TransportDocument,
@@ -680,7 +680,7 @@ export function generateDdtPdf(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   y = ((doc as any).lastAutoTable?.finalY ?? y + 40) + 8;
 
-  // Transport & signature grid
+  // Griglia dati trasporto e firme
   doc.setFillColor(...tintColor(primary, 0.96));
   doc.setDrawColor(203, 213, 225);
   doc.roundedRect(margin, y, pageWidth - margin * 2, 24, 1.5, 1.5, 'FD');
@@ -703,7 +703,7 @@ export function generateDdtPdf(
     y += 7;
   }
 
-  // 3 Signature boxes
+  // 3 riquadri firma (conducente, mittente, destinatario)
   const sigW = (pageWidth - margin * 2 - 8) / 3;
   ['Firma Conducente / Vettore', 'Firma Mittente / Magazzino', 'Firma Destinatario per Ricevuta'].forEach(
     (label, idx) => {
@@ -760,7 +760,7 @@ export function generateDdtPdf(
 }
 
 /**
- * Generates Libro Giornale / Prima Nota Accounting PDF.
+ * Genera il PDF del Libro Giornale / Prima Nota contabile.
  */
 export function generatePrimaNotaPdf(state: AccountingState): GeneratedPdfDocument {
   const cust = state.customization;
@@ -851,7 +851,7 @@ export function generatePrimaNotaPdf(state: AccountingState): GeneratedPdfDocume
 }
 
 /**
- * Generates Piano dei Conti & Bilancio di Verifica PDF.
+ * Genera il PDF del Piano dei Conti e Bilancio di Verifica.
  */
 export function generatePianoContiPdf(state: AccountingState): GeneratedPdfDocument {
   const cust = state.customization;
@@ -924,7 +924,7 @@ export function generatePianoContiPdf(state: AccountingState): GeneratedPdfDocum
 }
 
 /**
- * Generates Bilancio CEE (Art. 2424 / 2425 C.C.) & Liquidazione IVA + Reverse Charge PDF.
+ * Genera il PDF del Bilancio CEE (Art. 2424 / 2425 C.C.) e Liquidazione IVA + Reverse Charge.
  */
 export function generateBilancioIvaPdf(
   state: AccountingState,
@@ -1044,7 +1044,7 @@ export function generateBilancioIvaPdf(
 }
 
 /**
- * Generates Warehouse OIC 13 Inventory Valuation PDF.
+ * Genera il PDF della valorizzazione inventario di magazzino OIC 13.
  */
 export function generateWarehousePdf(state: AccountingState): GeneratedPdfDocument {
   const cust = state.customization;
@@ -1119,7 +1119,7 @@ export function generateWarehousePdf(state: AccountingState): GeneratedPdfDocume
 }
 
 /**
- * Generates Scadenzario Clienti & Fornitori PDF.
+ * Genera il PDF dello Scadenzario Clienti e Fornitori.
  */
 export function generateSchedulePdf(state: AccountingState): GeneratedPdfDocument {
   const cust = state.customization;

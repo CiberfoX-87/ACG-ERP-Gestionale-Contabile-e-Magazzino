@@ -104,7 +104,7 @@ test('validateInvoiceForSdi and generateFatturaPaXml enforce FatturaPA v1.2.2 ru
   assert.match(xml, /<Natura>N6\.7<\/Natura>/);
   assert.match(xml, /<AliquotaIVA>0\.00<\/AliquotaIVA>/);
 
-  // Invalid empty invoice fails validation
+  // Una fattura vuota o non valida fallisce la verifica formale
   const badCheck = validateInvoiceForSdi(
     { ...rcInvoice, documentNumber: '', lines: [] },
     company,

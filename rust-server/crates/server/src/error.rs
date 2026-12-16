@@ -56,24 +56,30 @@ impl IntoResponse for ServerError {
                 }),
             )
                 .into_response(),
-            ServerError::Gpg(msg) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ApiErrorResponse {
-                    ok: false,
-                    code: "CPF8101".to_string(),
-                    error: format!("CPF8101: Errore cifratura/decifratura GPG: {msg}"),
-                }),
-            )
-                .into_response(),
-            ServerError::Database(err) => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ApiErrorResponse {
-                    ok: false,
-                    code: "CPF9001".to_string(),
-                    error: format!("CPF9001: Errore database MariaDB/MySQL: {err}"),
-                }),
-            )
-                .into_response(),
+            ServerError::Gpg(msg) => {
+                tracing::error!(error = %msg, "Errore interno servizio crittografico GPG");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ApiErrorResponse {
+                        ok: false,
+                        code: "CPF8101".to_string(),
+                        error: "CPF8101: Errore interno servizio crittografico GPG.".to_string(),
+                    }),
+                )
+                    .into_response()
+            }
+            ServerError::Database(err) => {
+                tracing::error!(error = %err, "Errore interno persistenza database MariaDB/MySQL");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(ApiErrorResponse {
+                        ok: false,
+                        code: "CPF9001".to_string(),
+                        error: "CPF9001: Errore interno persistenza database.".to_string(),
+                    }),
+                )
+                    .into_response()
+            }
         }
     }
 }

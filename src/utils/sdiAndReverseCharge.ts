@@ -173,10 +173,10 @@ export function calculateInvoiceTotals(
 }
 
 /**
- * Builds balanced Partita Doppia lines for:
- * - Active normal sale (`EMESSA`, no RC)
- * - Active Reverse Charge sale (`EMESSA`, with RC -> VAT 0, N6.x)
- * - Passive Reverse Charge integration (`INTEGRAZIONE_RC` / `FATTURA_ACQUISTO` RC -> Costo + IVA Credito in Dare; Fornitore + IVA Debito in Avere)
+ * Genera righe bilanciate in Partita Doppia per:
+ * - Vendita ordinaria attiva (`EMESSA`, senza Reverse Charge)
+ * - Vendita attiva in Reverse Charge (`EMESSA`, con RC -> IVA 0, N6.x)
+ * - Integrazione passiva Reverse Charge (`INTEGRAZIONE_RC` / `FATTURA_ACQUISTO` RC -> Costo + IVA Credito in Dare; Fornitore + IVA Debito in Avere)
  */
 export function buildReverseChargeJournalLines(params: {
   idPrefix: string;
@@ -321,7 +321,7 @@ function xmlEscape(raw: string): string {
 }
 
 /**
- * Generates an official Italian FatturaPA v1.2.2 XML payload ready for SDI transmission.
+ * Genera un tracciato XML ufficiale italiano FatturaPA v1.2.2 pronto per la trasmissione al Sistema di Interscambio (SDI).
  */
 export function generateFatturaPaXml(
   invoice: ElectronicInvoice,
@@ -337,7 +337,7 @@ export function generateFatturaPaXml(
   );
 
   const isIntegration = invoice.direction === 'INTEGRAZIONE_RC';
-  // For TD16/TD17/TD18/TD19 supplier is Cedente and our company is Cessionario
+  // Per TD16/TD17/TD18/TD19 il fornitore è Cedente/Prestatore e l'azienda è Cessionario/Committente
   const cedente = isIntegration
     ? {
         piva: partner.partitaIva,

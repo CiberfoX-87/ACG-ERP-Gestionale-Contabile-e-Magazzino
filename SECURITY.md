@@ -28,4 +28,5 @@ Per segnalare una vulnerabilità in modo riservato:
   - Digest e concatenazione log tamper-evident `SHA3-512` / `HMAC-SHA3-512` (margine post-quantistico 256-bit contro algoritmo di Grover).
   - Derivazione password amministratore `scrypt (N=32768, r=8, p=1)` con blocco anti brute-force (`CPF9108`, 5 tentativi / 60s).
   - Server Rust/MariaDB con blind index `HMAC-SHA512` (`CHAR(128)`) e cifratura OpenPGP `AES256` / `SHA512`.
-- **Anti-SSRF & Path Confinement**: validazione host privati/loopback e blocco redirect 3xx su endpoint OAuth2/REST; isolamento filesystem su upload CSV e file statici.
+- **Anti-SSRF & Path Confinement**: validazione host privati/loopback e blocco redirect 3xx su endpoint OAuth2/REST; isolamento filesystem su upload CSV e blocco file interni/`.env*`/`release-artifacts` sul server statico.
+- **Controlli Accessi, Input & Fail-Closed**: esportazione portabilità GDPR Art. 20 protetta da autenticazione Bearer amministratore; prevenzione prototype pollution (`__proto__`/`constructor`/`prototype`) in parsing CSV e mappature REST; neutralizzazione formule negli export CSV contabili; politica fail-closed su `ACG_PDL_TOKEN` (>= 16 caratteri) e pulizia automatica RAII dei file temporanei cifrati GPG nel server Rust.

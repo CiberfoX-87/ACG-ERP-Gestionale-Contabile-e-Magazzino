@@ -66,7 +66,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
   const [statusFilter, setStatusFilter] = useState('TUTTE');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Create form state
+  // Stato modulo creazione fattura elettronica
   const [documentTipo, setDocumentTipo] = useState<DocumentTipo>('TD01');
   const [direction, setDirection] = useState<'EMESSA' | 'INTEGRAZIONE_RC'>('EMESSA');
   const [partnerId, setPartnerId] = useState(
@@ -323,7 +323,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
           </div>
         </div>
 
-        {/* Reverse Charge Control Strip */}
+        {/* Barra controlli Inversione Contabile (Reverse Charge) */}
         <div className="border border-[#166534] bg-[#050d07] p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <label className="flex items-center gap-2 text-[#fde047] font-semibold cursor-pointer">
@@ -381,7 +381,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
           )}
         </div>
 
-        {/* Line Items Table */}
+        {/* Tabella righe articolo e servizio */}
         <div className="border border-[#166534] bg-[#050d07] p-3 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[#22d3ee] text-xs font-semibold">
@@ -677,7 +677,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* KPI Summary Strip */}
+      {/* Barra riepilogo indicatori KPI */}
       <div className="border border-[#166534] bg-[#050d07] px-3 py-2 flex flex-wrap items-center justify-between gap-4 text-xs">
         <span>
           DOCUMENTI SDI: <strong className="text-[#f0fdf4]">{stats.total}</strong>
@@ -696,7 +696,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
         </span>
       </div>
 
-      {/* Filters + Primary Action */}
+      {/* Filtri e azione principale */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[#166534]">
         <div className="flex flex-wrap items-center gap-2">
           {[
@@ -737,7 +737,7 @@ export const InvoicesSdiScreen: React.FC<InvoicesSdiScreenProps> = ({
         </button>
       </div>
 
-      {/* Subfile Table */}
+      {/* Tabella subfile documenti SDI */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
           <thead>

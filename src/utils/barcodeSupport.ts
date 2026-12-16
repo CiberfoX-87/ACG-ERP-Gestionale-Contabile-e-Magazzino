@@ -1,7 +1,7 @@
 import type { WarehouseItem } from '../types/accounting.ts';
 
 /**
- * Computes GS1 check digit for a 12-digit EAN-13 payload (or 7-digit EAN-8 payload).
+ * Calcola il carattere di controllo GS1 per un payload EAN-13 a 12 cifre.
  */
 export function computeEan13CheckDigit(twelveDigits: string): number {
   const digits = twelveDigits.replace(/\D/g, '');
@@ -17,7 +17,7 @@ export function computeEan13CheckDigit(twelveDigits: string): number {
 }
 
 /**
- * Validates EAN-13, EAN-8, UPC-A (12 digits), or Code128/Code39 alphanumeric barcodes.
+ * Valida codici a barre EAN-13, EAN-8, UPC-A (12 cifre) oppure alfanumerici Code128/Code39.
  */
 export function validateBarcodeFormat(raw: string): {
   valid: boolean;
@@ -92,7 +92,7 @@ export function validateBarcodeFormat(raw: string): {
 }
 
 /**
- * Deterministically generates a valid Italian GS1 (800...) EAN-13 barcode from an SKU string.
+ * Genera in modo deterministico un barcode EAN-13 GS1 Italia (prefisso 800...) valido dallo SKU.
  */
 export function generateEan13FromSku(sku: string): string {
   const clean = sku.trim().toUpperCase();
@@ -108,8 +108,8 @@ export function generateEan13FromSku(sku: string): string {
 }
 
 /**
- * Looks up a warehouse item from a hardware/camera barcode scan or SKU input.
- * Priority: exact barcode match -> exact SKU match.
+ * Cerca un articolo di magazzino tramite scansione hardware/fotocamera o codice SKU.
+ * Priorità: corrispondenza esatta barcode -> corrispondenza esatta SKU.
  */
 export function findWarehouseItemByScan(
   items: WarehouseItem[],
@@ -127,7 +127,7 @@ export function findWarehouseItemByScan(
 }
 
 /**
- * Plays a short non-blocking ACG ERP PDL terminal beep on scan success or error.
+ * Riproduce un breve segnale acustico non bloccante per terminale ACG ERP PDL su scansione valida o errata.
  */
 export function playScannerBeep(kind: 'ok' | 'error'): void {
   if (typeof window === 'undefined') return;
@@ -151,6 +151,6 @@ export function playScannerBeep(kind: 'ok' | 'error'): void {
       ctx.close().catch(() => undefined);
     };
   } catch {
-    // Ignore audio errors when browser autoplay policy blocks sound
+    // Ignora errori audio quando la policy di riproduzione automatica del browser blocca il suono
   }
 }

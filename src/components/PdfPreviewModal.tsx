@@ -130,7 +130,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ preview, onClo
                 </div>
               )}
 
-              {/* Header */}
+              {/* Intestazione documento */}
               <div
                 className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b-2"
                 style={{
@@ -189,7 +189,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ preview, onClo
                 </div>
               </div>
 
-              {/* Recipient / Transport Cards */}
+              {/* Schede destinatario e dati trasporto */}
               {(sheet.leftCardLines || sheet.rightCardLines) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                   {sheet.leftCardLines && (
@@ -219,7 +219,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ preview, onClo
                 </div>
               )}
 
-              {/* Data Table */}
+              {/* Tabella righe documento */}
               <div className="overflow-x-auto mb-5">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
@@ -245,14 +245,14 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ preview, onClo
                 </table>
               </div>
 
-              {/* Reverse Charge / Transport Legal Note */}
+              {/* Nota legale Reverse Charge o trasporto */}
               {sheet.legalNote && (
                 <div className="mb-5 border border-amber-400 bg-amber-50 text-amber-950 rounded p-3 text-xs">
                   {sheet.legalNote}
                 </div>
               )}
 
-              {/* Summary Box */}
+              {/* Riquadro riepilogo totali */}
               {sheet.summaryRows && sheet.summaryRows.length > 0 && (
                 <div className="flex justify-end mb-5">
                   <div
@@ -275,7 +275,7 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({ preview, onClo
                 </div>
               )}
 
-              {/* Footer */}
+              {/* Piè di pagina */}
               <div className="pt-3 border-t border-slate-200 text-[11px] text-slate-500 flex justify-between gap-2">
                 <span>{sheet.footerNote}</span>
                 <span className="font-semibold shrink-0" style={{ color: sheet.primaryColor }}>

@@ -178,7 +178,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               return;
             }
           } catch {
-            // ignore frame detect error
+            // Ignora eventuali errori di rilevazione sul singolo fotogramma
           }
         }
         if (streamRef.current) {
@@ -298,7 +298,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             </div>
           )}
 
-          {/* Quick test scan chips */}
+          {/* Pulsanti rapidi per test di scansione */}
           <div className="space-y-1">
             <div className="text-[11px] text-[#22c55e]">
               Test rapido lettore (simulazione pistola su articoli in archivio):
@@ -317,7 +317,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             </div>
           </div>
 
-          {/* Feedback line */}
+          {/* Riga esito lettura barcode */}
           <div
             className={`px-3 py-2 border text-xs font-semibold ${
               feedback.type === 'error'

@@ -17,8 +17,8 @@ import { validateBarcodeFormat } from './barcodeSupport.ts';
 export type CsvImportTarget = 'MAGAZZINO' | 'PARTNERS' | 'SCADENZARIO' | 'PRIMA_NOTA';
 export type CsvDuplicateMode = 'SKIP' | 'UPDATE';
 
-export type CsvColumnMapping = Record<string, string>; // targetFieldKey -> normalizedCsvHeader | '__AUTO__' | '__IGNORE__'
-export type CsvColumnDefaults = Record<string, string>; // targetFieldKey -> static fallback value
+export type CsvColumnMapping = Record<string, string>; // chiaveCampoDest -> intestazioneCsvNormalizzata | '__AUTO__' | '__IGNORE__'
+export type CsvColumnDefaults = Record<string, string>; // chiaveCampoDest -> valore predefinito statico
 
 export interface CsvTargetFieldMeta {
   key: string;
@@ -46,10 +46,10 @@ export interface ParsedCsvGrid {
   rows: Record<string, string>[];
 }
 
-export const CSV_MAX_ROWS = 500; // cap for inline pasted text preview; file streaming supports up to 300 MB
-export const CSV_MAX_FILE_BYTES = 300 * 1024 * 1024; // 300 MB = 314,572,800 bytes
-export const CSV_CHUNK_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB upload chunks
-export const CSV_PREVIEW_SLICE_BYTES = 256 * 1024; // 256 KB client-side preview slice
+export const CSV_MAX_ROWS = 500; // limite per anteprima testuale incollata; lo streaming da file supporta fino a 300 MB
+export const CSV_MAX_FILE_BYTES = 300 * 1024 * 1024; // 300 MB = 314.572.800 byte
+export const CSV_CHUNK_SIZE_BYTES = 4 * 1024 * 1024; // blocchi di caricamento da 4 MB
+export const CSV_PREVIEW_SLICE_BYTES = 256 * 1024; // porzione iniziale lato client da 256 KB per anteprima
 export const CSV_PREVIEW_MAX_ROWS = 150;
 
 export const CSV_TARGET_FIELDS: Record<CsvImportTarget, CsvTargetFieldMeta[]> = {
@@ -120,19 +120,22 @@ export function detectCsvDelimiter(sample: string): ';' | ',' {
   return semis >= commas ? ';' : ',';
 }
 
+const FORBIDDEN_CSV_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function normalizeCsvHeader(header: string): string {
-  return header
+  const normalized = header
     .trim()
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
+  return FORBIDDEN_CSV_KEYS.has(normalized) ? '' : normalized;
 }
 
 /**
- * Streaming RFC-4180 CSV parser that handles arbitrary chunk boundaries,
- * UTF-8 BOM, quoted fields, escaped quotes (""), and LF/CRLF line endings.
+ * Parser CSV RFC-4180 in streaming che gestisce confini di blocco arbitrari,
+ * BOM UTF-8, campi tra virgolette, virgolette escaped ("") e fine riga LF/CRLF.
  */
 export class StreamingCsvParser {
   private delimiter: ';' | ',' | null;
@@ -178,7 +181,7 @@ export class StreamingCsvParser {
       this.firstChunkBuffer += text;
       const newlineIdx = this.firstChunkBuffer.search(/\r?\n/);
       if (newlineIdx === -1 && this.firstChunkBuffer.length < 4096) {
-        return; // Wait until we have the full header line before auto-detecting
+        return; // Attende la riga completa dell'intestazione prima del rilevamento automatico
       }
       this.delimiter = detectCsvDelimiter(this.firstChunkBuffer);
       text = this.firstChunkBuffer;
@@ -228,14 +231,14 @@ export class StreamingCsvParser {
       this.headers = rawRow.map(normalizeCsvHeader);
       return;
     }
-    const obj: Record<string, string> = {};
+    const obj: Record<string, string> = Object.create(null);
     for (let c = 0; c < this.headers.length; c++) {
       const key = this.headers[c];
-      if (!key) continue;
+      if (!key || FORBIDDEN_CSV_KEYS.has(key)) continue;
       obj[key] = rawRow[c] ?? '';
     }
     const idx = stateCounters ? ++stateCounters.dataRowIndex : 1;
-    onRow(obj, idx + 1); // 1-based line number accounting for header line 1
+    onRow(obj, idx + 1); // Numero di riga su base 1 considerando l'intestazione alla riga 1
   }
 
   private processText(
@@ -254,7 +257,7 @@ export class StreamingCsvParser {
           continue;
         }
         this.inQuotes = false;
-        // Fall through to process current char outside quotes
+        // Prosegue per elaborare il carattere corrente fuori dalle virgolette
       }
 
       if (this.inQuotes) {
@@ -276,7 +279,7 @@ export class StreamingCsvParser {
         this.emitCompletedRow(this.currentRow, onRow, stateCounters);
         this.currentRow = [];
         this.currentField = '';
-        // Skip optional trailing \n on next char cleanly even across chunks via flag or harmless empty line filter
+        // Salta in sicurezza eventuale \n successivo anche tra blocchi grazie al filtro righe vuote
       } else if (ch === '\n') {
         this.currentRow.push(this.currentField.trim());
         this.emitCompletedRow(this.currentRow, onRow, stateCounters);
@@ -290,7 +293,7 @@ export class StreamingCsvParser {
 }
 
 /**
- * Parses full or sliced CSV text into normalized headers + rows.
+ * Analizza testo CSV completo o parziale restituendo intestazioni normalizzate e righe.
  */
 export function parseCsvText(
   rawText: string,
@@ -318,7 +321,7 @@ export function parseCsvText(
 }
 
 /**
- * Builds an automatic column mapping by matching file headers against target field aliases.
+ * Costruisce una mappatura automatica delle colonne confrontando le intestazioni del file con gli alias dei campi.
  */
 export function autoDetectColumnMapping(
   target: CsvImportTarget,
@@ -334,7 +337,7 @@ export function autoDetectColumnMapping(
 }
 
 /**
- * Resolves a field from a CSV row using custom column mapping (or alias fallback + optional static default).
+ * Risolve un campo da una riga CSV usando la mappatura personalizzata (o alias + eventuale valore predefinito statico).
  */
 export function resolveMappedField(
   row: Record<string, string>,
@@ -351,8 +354,10 @@ export function resolveMappedField(
   }
 
   if (mappedCol && mappedCol !== '__AUTO__') {
-    const direct = row[mappedCol]?.trim();
-    if (direct !== undefined && direct !== '') return direct;
+    if (!FORBIDDEN_CSV_KEYS.has(mappedCol) && Object.hasOwn(row, mappedCol)) {
+      const direct = row[mappedCol]?.trim();
+      if (direct !== undefined && direct !== '') return direct;
+    }
     return staticDefault;
   }
 
@@ -365,7 +370,7 @@ export function resolveMappedField(
 }
 
 /**
- * Parses numbers in Italian ("1.250,50") or standard ("1250.50") format.
+ * Analizza numeri in formato italiano ("1.250,50") o standard ("1250.50").
  */
 export function parseItalianDecimal(raw: string | undefined, fallback = 0): number {
   if (!raw || !raw.trim()) return fallback;
@@ -385,6 +390,7 @@ export function parseItalianDecimal(raw: string | undefined, fallback = 0): numb
 
 export function pickField(row: Record<string, string>, aliases: string[]): string {
   for (const alias of aliases) {
+    if (FORBIDDEN_CSV_KEYS.has(alias) || !Object.hasOwn(row, alias)) continue;
     const val = row[alias];
     if (val !== undefined && val !== '') return val.trim();
   }
