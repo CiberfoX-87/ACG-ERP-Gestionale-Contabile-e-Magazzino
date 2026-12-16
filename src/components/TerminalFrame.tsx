@@ -35,7 +35,7 @@ export const TerminalFrame: React.FC<TerminalFrameProps> = ({
   message,
   functionKeys,
   onCommandSubmit,
-  commandPlaceholder = 'Opzione (1-12) o comando (WRKPNT, WRKMAG, WRKCFG, CPYFRMIMPF, BARCODE, GO MAIN)...',
+  commandPlaceholder = 'Opzione (1-17) o comando (WRKPNT, WRKMAG, WRKCFG, WRKLOG, WRKMAIL, WRKREST, SIMAUTO, NIS2, GDPR, PQC, GO MAIN)...',
   disableGlobalKeys = false,
   children,
 }) => {

@@ -127,7 +127,7 @@ export function findWarehouseItemByScan(
 }
 
 /**
- * Plays a short non-blocking AS/400 terminal beep on scan success or error.
+ * Plays a short non-blocking ACG ERP PDL terminal beep on scan success or error.
  */
 export function playScannerBeep(kind: 'ok' | 'error'): void {
   if (typeof window === 'undefined') return;

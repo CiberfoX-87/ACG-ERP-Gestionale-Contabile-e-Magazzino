@@ -1,0 +1,39 @@
+services:
+  acg-erp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: acg-erp-server:2.0.0
+    container_name: acg-erp-server
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: "production"
+      ADMIN_PASSCODE: "${ADMIN_PASSCODE:-}"
+      CRYPTO_MASTER_KEY: "${CRYPTO_MASTER_KEY:-}"
+      LOG_HMAC_KEY: "${LOG_HMAC_KEY:-}"
+      SESSION_SECRET: "${SESSION_SECRET:-}"
+      ACG_SYSTEM_NAME: "${ACG_SYSTEM_NAME:-ACG ERP SERVER}"
+      ACG_SUBSYSTEM: "${ACG_SUBSYSTEM:-CONTAB}"
+      ACG_WORKSTATION: "${ACG_WORKSTATION:-PDL-0001}"
+      ACG_USER: "${ACG_USER:-CONTAB01}"
+      MAIL_SMTP_PASS: "${MAIL_SMTP_PASS:-}"
+      MAIL_OAUTH_CLIENT_SECRET: "${MAIL_OAUTH_CLIENT_SECRET:-}"
+      MAIL_OAUTH_REFRESH_TOKEN: "${MAIL_OAUTH_REFRESH_TOKEN:-}"
+    volumes:
+      - acg_erp_data:/app/data
+      - ./config:/app/config:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/crypto/status').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  acg_erp_data:

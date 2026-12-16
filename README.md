@@ -1,6 +1,10 @@
-# ACG ERP — Gestionale Contabile e Magazzino (Client / Server)
+# ACG ERP — Gestionale Contabile, Magazzino & Conformità (Client / Server)
 
-Sistema gestionale aziendale modulare in architettura **Client / Server** per contabilità generale, fatturazione elettronica **SDI** (FatturaPA v1.2.2) con gestione **Reverse Charge**, documenti di trasporto (DDT), magazzino con lettore **barcode**, importazione **CSV fino a 300 MB** con mappatura colonne personalizzabile, scadenzario clienti/fornitori e generazione **PDF** per fatture di cortesia, DDT, prima nota, mastrini e bilanci.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
+[![Post-Quantum Ready](https://img.shields.io/badge/Crypto-ML--KEM--768%20%2B%20ML--DSA--65-green.svg)](#crittografia-quantum-ready)
+[![NIS2 & GDPR](https://img.shields.io/badge/Compliance-NIS2%20%26%20GDPR-cyan.svg)](#conformità-nis2--gdpr-reg-ue-2016679)
+
+Sistema gestionale aziendale open source in architettura **Client / Server** per contabilità generale italiana, fatturazione elettronica **SDI** (FatturaPA v1.2.2) con **Reverse Charge**, documenti di trasporto (**DDT**), magazzino con codici **OEM** e lettore **barcode**, importazione **CSV fino a 300 MB**, comunicazioni **Email SMTP / OAuth2**, **REST API** listini/SKU, simulatore **Autoricambi**, log tamper-evident **SHA3-512**, conformità **NIS2** & **GDPR** e crittografia **Quantum-Ready** (NIST FIPS 203 / 204).
 
 ---
 
@@ -8,17 +12,16 @@ Sistema gestionale aziendale modulare in architettura **Client / Server** per co
 
 1. [Architettura del Repository](#architettura-del-repository)
 2. [Requisiti di Sistema](#requisiti-di-sistema)
-3. [Configurazione del Server e Password Amministratore](#configurazione-del-server-e-password-amministratore)
-4. [Compilazione con `configure` e `Makefile`](#compilazione-con-configure-e-makefile)
-5. [Compilazione Client PDL (`./client/`) per Piattaforma](#compilazione-client-pdl-client-per-piattaforma)
-   - [Linux (Shell)](#linux-shell)
-   - [Windows (Visual Studio 2022 / MSVC)](#windows-visual-studio-2022--msvc)
-   - [Apple macOS (Xcode / Universal Binary)](#apple-macos-xcode--universal-binary)
-6. [Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)](#server-rust--mariadb--cifratura-gpg-rust-server)
-7. [Configurazione Client PDL (`pdl-config.toml`)](#configurazione-client-pdl-pdl-configtoml)
-8. [Funzionalità Principali](#funzionalità-principali)
-9. [Sicurezza e Hardening](#sicurezza-e-hardening)
-10. [Test e Verifica](#test-e-verifica)
+3. [Avvio Rapido & Docker Server](#avvio-rapido--docker-server)
+4. [Configurazione del Server e Password Amministratore](#configurazione-del-server-e-password-amministratore)
+5. [Compilazione con `configure` e `Makefile`](#compilazione-con-configure-e-makefile)
+6. [Compilazione Client PDL (`./client/`) per Piattaforma](#compilazione-client-pdl-client-per-piattaforma)
+7. [Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)](#server-rust--mariadb--cifratura-gpg-rust-server)
+8. [Funzionalità Principali & Tasti Funzione `F1`–`F12`](#funzionalità-principali--tasti-funzione-f1f12)
+9. [Crittografia Quantum-Ready](#crittografia-quantum-ready)
+10. [Conformità NIS2 & GDPR (Reg. UE 2016/679)](#conformità-nis2--gdpr-reg-ue-2016679)
+11. [Release Multipiattaforma GitHub](#release-multipiattaforma-github)
+12. [Licenza, Codice di Condotta e Sicurezza](#licenza-codice-di-condotta-e-sicurezza)
 
 ---
 
@@ -26,25 +29,29 @@ Sistema gestionale aziendale modulare in architettura **Client / Server** per co
 
 ```text
 .
-├── configure                 # Configuratore root (rileva Node.js, npm, Cargo e delega a client/)
-├── Makefile                  # Build orchestrata: web, client, server-rust, test, lint, install
-├── server.ts                 # Server Express + middleware sicurezza + API REST + frontend Vite
-├── server/                   # Persistenza locale server.ts, autenticazione admin e test unitari
-├── config/
-│   ├── admin.config.example.json  # Modello configurazione password amministratore
-│   └── admin.config.json          # File locale escluso da Git con credenziali admin
-├── src/                      # Frontend React/TypeScript (interfaccia terminale PDL + motori CSV/PDF/SDI)
-├── client/                   # Cartella dedicata al client nativo PDL in Rust (`acg-pdl`)
-│   ├── configure             # Configuratore specifico client PDL (genera client/config.mk)
-│   ├── Makefile              # Target build, debug, release, test, clippy, fmt, install, clean
-│   ├── Cargo.toml            # Workspace autonomo client PDL
-│   ├── pdl-config.toml.example
-│   ├── crates/shared/        # Modelli condivisi, validazione P.IVA/SDI, motore contabile
-│   ├── src/                  # Codice sorgente TUI (`ratatui`/`crossterm`) e client HTTP/TLS
-│   ├── linux/                # Script compilazione/installazione Linux e file `.desktop`
-│   ├── windows/              # Soluzione Visual Studio (`AcgErpClient.sln`, `.vcxproj`, `.bat`)
-│   └── apple/                # Progetto Xcode (`AcgErpClient.xcodeproj`, `.xcconfig`, `build-macos.sh`)
-└── rust-server/              # Implementazione server ad alte prestazioni in Rust + MariaDB + GPG
+├── Dockerfile                 # Container produzione hardened multi-stage Node.js 22
+├── docker-compose.yml         # Orchestrazione server ERP con volumi persistenti e healthcheck
+├── configure                  # Configuratore root (rileva Node.js, npm, Cargo e delega a client/)
+├── Makefile                   # Target: all, web, client, server-rust, docker-build, release, test, lint
+├── server.ts                  # Server Express + middleware sicurezza + API REST + frontend Vite
+├── server/
+│   ├── quantumCrypto.ts       # Vault ML-KEM-768 + X25519 + ML-DSA-65 + AES-256-GCM + SHA3-512
+│   ├── auditLogger.ts         # Doppio stream audit APP / SYS_ADMIN con catena SHA3-512
+│   ├── adminAuth.ts           # Auth amministratore scrypt (N=32768) + token HMAC-SHA3-512 + lockout
+│   ├── mailService.ts         # Client SMTP (STARTTLS/SSL) & XOAUTH2 con segreti cifrati PQC1:
+│   ├── externalApi.ts         # REST API inbound con scope SHA3-512 & connettori anti-SSRF
+│   ├── nis2Compliance.ts      # Motore di valutazione NIS2 (Art. 21 & CSIRT Art. 23)
+│   ├── gdprCompliance.ts      # Registro trattamenti Art. 30, Data Breach Art. 33, Retention Art. 5
+│   └── database.ts            # Persistenza transazionale ERP, portabilità/oblio GDPR & simulazione auto
+├── src/                       # Frontend React/TypeScript (terminale PDL, motori PDF/CSV/SDI)
+├── client/                    # Client terminale nativo PDL in Rust (`acg-pdl`) per Linux/Windows/macOS
+├── rust-server/               # Server Rust Axum + MariaDB (`HMAC-SHA512`) + GnuPG OpenPGP
+├── scripts/build-release.sh   # Generatore pacchetti release locali + checksum SHA256/SHA512
+├── .github/                   # Workflow CI/Release multipiattaforma, Issue Templates & PR Template
+├── LICENSE                    # Licenza Open Source Apache-2.0
+├── CODE_OF_CONDUCT.md         # Codice di Condotta Contributor Covenant v2.1
+├── SECURITY.md                # Policy Coordinated Vulnerability Disclosure & postura PQC/NIS2
+└── CHANGELOG.md               # Storico versioni Keep a Changelog
 ```
 
 ---
@@ -52,131 +59,99 @@ Sistema gestionale aziendale modulare in architettura **Client / Server** per co
 ## Requisiti di Sistema
 
 ### Componenti Web & Server Node.js
-- **Node.js** `>= 20` e **npm** (oppure **Bun**).
-- Porta `3000` disponibile per l'avvio tramite `npm run dev` / `npm start`.
+- **Node.js** `>= 20` (raccomandato `22 LTS`) e **npm** (oppure **Docker** `>= 24`).
+- Porta `3000` disponibile per l'avvio tramite `npm run dev` / `docker compose up`.
 
 ### Client Nativo PDL (`./client/`) e Server Rust (`./rust-server/`)
 - **Rust & Cargo** (`>= 1.78`, installabile tramite [rustup](https://rustup.rs/)).
 - **Linux**: `gcc`/`clang`, `make`, `install`, e toolchain standard POSIX.
-- **Windows**: Microsoft Visual Studio 2022 (workload *Sviluppo di applicazioni desktop con C++*) con linker MSVC `link.exe` e target Rust `x86_64-pc-windows-msvc` (o `aarch64-pc-windows-msvc`).
+- **Windows**: Microsoft Visual Studio 2022 (workload *Sviluppo di applicazioni desktop con C++*) con linker MSVC e target Rust `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`.
 - **Apple macOS**: Xcode 15+ (Command Line Tools), `lipo` per pacchetti Universal Binary (`aarch64-apple-darwin` + `x86_64-apple-darwin`).
-- **Server Rust/MariaDB**: MariaDB `10.11+` / `11.x` e `gpg` (`GnuPG 2.x`) per la cifratura a riposo dei record sensibili.
+- **Server Rust/MariaDB**: MariaDB `10.11+` / `11.x` e `gpg` (`GnuPG 2.x`).
+
+---
+
+## Avvio Rapido & Docker Server
+
+### Sviluppo locale
+```sh
+npm install
+cp .env.example .env
+npm run dev
+```
+
+### Container Docker (Node.js Server Produzione)
+```sh
+# Avvio con Docker Compose (porta 3000, volume persistente acg_erp_data, non-root user)
+make docker-up
+
+# Oppure build manuale immagine
+docker build -t acg-erp-server:2.0.0 -f Dockerfile .
+docker run -d --name acg-erp-server -p 3000:3000 \
+  -e ADMIN_PASSCODE="LaTuaPasswordSicura!" \
+  -e CRYPTO_MASTER_KEY="ChiaveMasterAlmeno32ByteSegreti!" \
+  -v acg_erp_data:/app/data \
+  acg-erp-server:2.0.0
+```
 
 ---
 
 ## Configurazione del Server e Password Amministratore
 
-Copiare il modello `.env.example` in `.env` (o configurare le variabili d'ambiente sul sistema):
-
-```sh
-cp .env.example .env
-```
-
-### Configurazione Password Amministratore via File Dedicato
-
-La password richiesta nella sezione **Personalizzazione** (modifica Nome Sistema, Partita IVA, Ragione Sociale, banche d'appoggio, prefissi documento e motore colonne CSV) viene risolta in ordine di priorità:
-
-1. **File dedicato** (`config/admin.config.json`, oppure percorso personalizzato tramite variabile `ADMIN_CONFIG_FILE`):
-   ```sh
-   cp config/admin.config.example.json config/admin.config.json
-   ```
-   Modificare `config/admin.config.json` impostando **o** la password in chiaro (che il server verifica in memoria) **oppure** una coppia pre-calcolata `scrypt` (`adminPasswordHash` + `salt`):
-   ```json
-   {
-     "adminPassword": "NuovaPasswordSicura!2025"
-   }
-   ```
-   Il file viene monitorato automaticamente alla lettura: ogni salvataggio diventa attivo alla richiesta successiva senza riavviare il server.
-2. **Variabile d'ambiente** `ADMIN_PASSCODE`, usata con priorità massima se impostata sul server.
-3. **Primo avvio / Claim iniziale**: se né `ADMIN_PASSCODE` né `config/admin.config.json` sono valorizzati, l'amministratore può impostare la prima password direttamente dalla sezione **Personalizzazione**.
+Copiare `.env.example` in `.env` e valorizzare i segreti infrastrutturali:
+- `ADMIN_PASSCODE`: password amministratore (priorità massima, oppure file dedicato `config/admin.config.json` / claim al primo avvio).
+- `CRYPTO_MASTER_KEY`: chiave master (min. 32 caratteri) per il vault `AES-256-GCM` + `ML-KEM-768` (se assente, viene generata automaticamente e salvata in `data/acg-pqc-vault.json` con permessi `0600`).
+- `LOG_HMAC_KEY`: segreto dedicato opzionale per la catena `HMAC-SHA3-512` dei log audit.
+- `MAIL_SMTP_PASS`, `MAIL_OAUTH_CLIENT_SECRET`, `MAIL_OAUTH_REFRESH_TOKEN`: segreti opzionali iniziali per SMTP/OAuth2.
 
 ---
 
 ## Compilazione con `configure` e `Makefile`
-
-### Configurazione Root (Web + Client PDL)
 
 ```sh
 ./configure --prefix=/usr/local --release
 make all        # Compila il bundle web (e ./client/ se cargo e' installato)
 make test       # Esegue i test unitari TypeScript (e cargo test se disponibile)
 make lint       # Esegue tsc --noEmit
-sudo make install
+make release    # Crea archivio release e checksum SHA256/SHA512
 ```
-
-Opzioni supportate da `./configure` e `./client/configure`:
-- `--prefix=DIR`: directory di installazione base (predefinita `/usr/local`).
-- `--release`: build ottimizzata (predefinita).
-- `--debug`: build con simboli di debug.
-- `--target=TRIPLE`: target Rust specifico per cross-compilazione.
-
-### Compilazione Esclusiva del Client PDL (`./client/`)
-
-```sh
-cd client
-./configure --prefix=/opt/acg-pdl --release
-make build
-make test
-sudo make install
-```
-
-Target principali di `client/Makefile`: `build`, `debug`, `release`, `test`, `check`, `clippy`, `fmt`, `install`, `uninstall`, `clean`.
 
 ---
 
 ## Compilazione Client PDL (`./client/`) per Piattaforma
 
 ### Linux (Shell)
-
 ```sh
 cd client/linux
 ./build-linux.sh --release
 ./install-linux.sh --prefix=/usr/local
 ```
-
-Lo script `install-linux.sh` installa:
-- l'eseguibile in `<PREFIX>/bin/acg-pdl`;
-- il profilo utente iniziale `~/.config/acg-pdl/config.toml` con permessi `0600`;
-- la voce desktop `~/.local/share/applications/acg-pdl.desktop`.
-
-Per cross-compilazione ARM64 su Linux:
-```sh
-./build-linux.sh --release --target=aarch64-unknown-linux-gnu
-```
+Per cross-compilazione ARM64: `./build-linux.sh --release --target=aarch64-unknown-linux-gnu`.
 
 ### Windows (Visual Studio 2022 / MSVC)
-
-1. Installare Rust (`rustup-init.exe`) con target `x86_64-pc-windows-msvc` (o `aarch64-pc-windows-msvc`).
-2. Aprire **`client/windows/AcgErpClient.sln`** in **Visual Studio 2022** e selezionare la configurazione `Release | x64` (oppure `Debug | x64` / `Release | ARM64`), quindi **Compila -> Compila soluzione**.
-3. In alternativa, da *Developer Command Prompt for VS 2022*:
-   ```bat
-   cd client\windows
-   build-windows.bat build Release x64
-   ```
-   Il binario risultante e il file di esempio configurazione vengono copiati in `client\windows\bin\Release-x64\acg-pdl.exe`.
+Aprire **`client/windows/AcgErpClient.sln`** in **Visual Studio 2022** (`Release | x64` o `Release | ARM64`), oppure da *Developer Command Prompt for VS 2022*:
+```bat
+cd client\windows
+build-windows.bat build Release x64
+```
 
 ### Apple macOS (Xcode / Universal Binary)
-
-1. Aprire **`client/apple/AcgErpClient.xcodeproj`** in **Xcode**, scegliere lo schema `AcgErpClient` (`Release` o `Debug`) ed eseguire **Product -> Build** (`Cmd+B`).
-2. Da terminale macOS è inoltre possibile generare un binario universale `arm64 + x86_64` (richiede entrambi i target `rustup target add aarch64-apple-darwin x86_64-apple-darwin`):
-   ```sh
-   cd client/apple
-   ./build-macos.sh --release --universal
-   ```
+Aprire **`client/apple/AcgErpClient.xcodeproj`** in **Xcode** oppure generare il pacchetto Universal Binary (`arm64` + `x86_64`):
+```sh
+cd client/apple
+./build-macos.sh --release --universal
+```
 
 ---
 
 ## Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)
 
-Per ambienti multi-postazione su database relazionale cifrato:
-
 ```sh
 cd rust-server
 cp .env.example .env
-# Impostare DATABASE_URL, ACG_PDL_TOKEN, BLIND_INDEX_HMAC_KEY (>= 32 byte) e GPG_RECIPIENT
+# Eseguire le migrazioni SQL incluse 001_init_mariadb.sql e 002_quantum_ready_sha512.sql (CHAR(128))
 cargo run --release -p acg-server
 ```
-
 Oppure tramite container:
 ```sh
 cd rust-server/deploy
@@ -185,53 +160,53 @@ docker compose up -d --build
 
 ---
 
-## Configurazione Client PDL (`pdl-config.toml`)
+## Funzionalità Principali & Tasti Funzione `F1`–`F12`
 
-Copiare `client/pdl-config.toml.example` nel percorso di configurazione del proprio sistema:
-- **Linux / macOS**: `~/.config/acg-pdl/config.toml` (permessi `0600`)
-- **Windows**: `%APPDATA%\ACG-ERP\pdl-config.toml`
-
-Parametri supportati:
-```toml
-server_url = "https://192.168.1.10:8443"
-workstation_id = "PDL-CONTAB01"
-user_id = "CONTAB01"
-auth_token = "TOKEN_AZIENDALE_SICURO"
-timeout_secs = 15
-```
-
-Il salvataggio dal terminale (`--signon`) applica automaticamente permessi `0600` su sistemi POSIX e valida rigorosamente schema `http://`/`https://` e identificatori PDL.
-
----
-
-## Funzionalità Principali
-
-- **Contabilità & Prima Nota**: registrazione movimenti in partita doppia, controllo automatico quadratura Dare/Avere, generazione PDF prima nota, mastrini di conto e bilancio di verifica.
-- **Fatturazione Elettronica SDI & Reverse Charge**: generazione XML FatturaPA v1.2.2, validazione preventiva, tracciamento invio e notifiche (`RC`, `NS`, `MC`, `NE`), gestione natura IVA `N6.x` con autofattura e inversione contabile, stampa fattura di cortesia in PDF.
-- **Magazzino, Barcode & DDT**: giacenze multi-deposito, sottoscorta, carico/scarico tramite scanner barcode a emulazione tastiera (HID) o inserimento manuale, emissione DDT e stampa PDF.
-- **Importazione CSV fino a 300 MB**: upload chunked con coda limitata, autodetect separatore, e mappatura personalizzabile delle colonne per anagrafiche clienti/fornitori e articoli.
-- **Motore di Personalizzazione Protetto**: gestione Ragione Sociale, Partita IVA (con verifica formale cifra di controllo), Codice Fiscale, regime fiscale, denominazione sistema, banche d'appoggio multiple (`IBAN`/`ABI`/`CAB`/`BIC`), layout colonne CSV e stampe PDF.
+| Opzione / Comando | Tasto Funzione | Modulo |
+|---|---|---|
+| `HELP` | `F1` | Guida interattiva tasti funzione e comandi rapidi |
+| `13` / `WRKLOG` | `F2` | Log Applicativo (`APP`) & Amministratori (`SYS_ADMIN`) con catena `SHA3-512` |
+| `0` / `GO MAIN` | `F3` | Menu Principale (o Prima Nota da Menu) |
+| `14` / `WRKMAIL` | `F4` | Comunicazioni Email SMTP (Plain/STARTTLS/SSL) e OAuth2 (`Microsoft 365`, `Google`, Custom) |
+| `REFRESH` | `F5` | Sincronizzazione archivi dal server |
+| `2` / `6` | `F6` | Nuovo inserimento contestuale (Scrittura / Articolo / Soggetto) |
+| `15` / `WRKREST` | `F7` | Integrazione REST API Esterna Prezzi & Codici Articoli/OEM (`GET/POST/PUT /api/external/v1/*`) |
+| `BARCODE` | `F8` | Lettore Barcode ottico / HID (Carico, Scarico, Ricerca istantanea) |
+| `16` / `SIMAUTO` | `F9` | Simulazione azienda *Autoricambi Italia* con codici OEM e compatibilità veicoli |
+| `17` / `NIS2` / `GDPR` / `PQC` | `F10` | Console Conformità NIS2, GDPR & Crittografia Quantum-Ready |
+| `11` / `WRKCFG` | `F11` | Motore Personalizzazione Ditta (P.IVA, Ragione Sociale, Banche multiple, Terminale, PDF) |
+| `9` / `WRKSDI` | `F12` | Indietro (o Fatture SDI / Reverse Charge / PDF da Menu) |
 
 ---
 
-## Sicurezza e Hardening
+## Crittografia Quantum-Ready
 
-- **Prevenzione Path Traversal e Esposizione File**: il server Express normalizza e blocca ogni accesso diretto a `/config`, `/data`, `/server`, `/client`, `/rust-server`, `/Makefile`, `/configure` e file nascosti (`.env*`, `.git`).
-- **Autenticazione Amministratore & Protezione Brute-Force**: verifica temporizzata costante con `crypto.scrypt` / `timingSafeEqual` e blocco automatico dopo 5 tentativi errati in 60 secondi (`CPF9108`, HTTP `429`).
-- **Sanitizzazione Input & Header Sicurezza**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Cache-Control: no-store` su API, limiti payload chunked e validazione header PDL (`[A-Z0-9_-]{1,32}`).
-- **Server Rust & Client PDL**: query SQL interamente parametrizzate (`sqlx::query!`), indici ciechi HMAC-SHA256 con chiave minima 32 byte, body limit esplicito, sanitizzazione sequenze di controllo ANSI sui messaggi remoti nel client TUI.
+- **Scambio Chiavi Ibrido (NIST FIPS 203)**: `ML-KEM-768` + `X25519` combinati via HKDF-SHA3-512 a protezione del key-wrapping locale (`PQC1:`).
+- **Firme Digitali Post-Quantistiche (NIST FIPS 204)**: `ML-DSA-65` con test live su `/api/crypto/pqc-self-test`.
+- **Cifratura Simmetrica & Digest (Grover 256-bit safe)**: `AES-256-GCM` per segreti SMTP/OAuth2/API, `SHA3-512` / `HMAC-SHA3-512` per audit log, token Bearer e hash API key; `HMAC-SHA512` (`CHAR(128)`) e OpenPGP `AES256/SHA512` su server Rust/MariaDB.
+- **Derivazione Password**: `scrypt` con parametro di costo `N=32768, r=8, p=1`.
 
 ---
 
-## Test e Verifica
+## Conformità NIS2 & GDPR (Reg. UE 2016/679)
 
-```sh
-# Test unitari parser CSV, motore contabile, SDI, validazioni e auth admin
-make test
+- **Direttiva NIS2 (UE 2022/2555 & D.Lgs. 138/2024)**: controllo continuo su 8 domini Art. 21 (accessi, audit log concatenato `SHA3-512`, crittografia PQC, continuità operativa con snapshot esportabile, sicurezza supply chain REST/SSRF) e prontezza segnalazioni CSIRT Art. 23 (`24h`/`72h`).
+- **GDPR**: Registro Trattamenti ex **Art. 30**, Data Portability JSON (**Art. 15/20**), Pseudonimizzazione deterministica SHA3-512 (**Art. 17**) rispettando la conservazione fiscale obbligatoria di 10 anni (**Art. 2220 C.C.**), Data Retention sweep (**Art. 5**) e Registro Data Breach (**Art. 33/34**).
 
-# Verifica tipi TypeScript
-make lint
+---
 
-# Build produzione frontend
-make web
-```
+## Release Multipiattaforma GitHub
+
+Creando un tag semantico `git tag v2.0.0 && git push origin v2.0.0`, il workflow `.github/workflows/release.yml` compila e pubblica automaticamente su GitHub Releases (con note estratte da `CHANGELOG.md` e `SHA256SUMS.txt` / `SHA512SUMS.txt`):
+- **Linux**: `x86_64` e `aarch64` (`acg-pdl` + `acg-server` `.tar.gz`)
+- **Windows**: `x64` e `ARM64` (`acg-pdl.exe` `.zip`)
+- **macOS**: Universal Binary `arm64 + x86_64` (`acg-pdl` `.tar.gz`)
+- **Server Web / Node.js**: bundle produzione `.tar.gz` + immagine Docker multi-arch su `ghcr.io`
+
+---
+
+## Licenza, Codice di Condotta e Sicurezza
+
+- Distribuito con licenza open source **[Apache License 2.0](./LICENSE)**.
+- La partecipazione alla community è regolata dal **[Codice di Condotta](./CODE_OF_CONDUCT.md)**.
+- Le segnalazioni di sicurezza devono seguire la procedura riservata descritta in **[SECURITY.md](./SECURITY.md)** (senza aprire issue pubbliche).

@@ -85,6 +85,9 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
   const [avgCost, setAvgCost] = useState('20.00');
   const [sellingPrice, setSellingPrice] = useState('35.00');
   const [location, setLocation] = useState('');
+  const [oemCode, setOemCode] = useState('');
+  const [manufacturer, setManufacturer] = useState('');
+  const [vehicleCompatibility, setVehicleCompatibility] = useState('');
 
   const valuation = useMemo(
     () => computeWarehouseValuation(state.warehouseItems),
@@ -113,6 +116,9 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
         item.sku.toLowerCase().includes(q) ||
         item.name.toLowerCase().includes(q) ||
         (item.barcode?.toLowerCase().includes(q) ?? false) ||
+        (item.oemCode?.toLowerCase().includes(q) ?? false) ||
+        (item.manufacturer?.toLowerCase().includes(q) ?? false) ||
+        (item.vehicleCompatibility?.toLowerCase().includes(q) ?? false) ||
         (item.location?.toLowerCase().includes(q) ?? false)
       );
     });
@@ -176,12 +182,18 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
       lastPurchaseCost: parseFloat(avgCost.replace(',', '.')) || 0,
       sellingPrice: parseFloat(sellingPrice.replace(',', '.')) || 0,
       location: location.trim() || undefined,
+      oemCode: oemCode.trim() ? oemCode.trim().toUpperCase() : undefined,
+      manufacturer: manufacturer.trim() || undefined,
+      vehicleCompatibility: vehicleCompatibility.trim() || undefined,
     });
     if (res.ok) {
       setSku('');
       setBarcode('');
       setItemName('');
       setLocation('');
+      setOemCode('');
+      setManufacturer('');
+      setVehicleCompatibility('');
       onSetMode('GIACENZE');
     }
   };
@@ -577,6 +589,45 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
               className="erp-field w-full text-right"
             />
           </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="ni-oem" className="text-[#22d3ee] w-32 shrink-0">
+              Codice OEM:
+            </label>
+            <input
+              id="ni-oem"
+              type="text"
+              value={oemCode}
+              onChange={(e) => setOemCode(e.target.value)}
+              placeholder="77367135 / 0986479409"
+              className="erp-field w-full uppercase"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="ni-mfg" className="text-[#22d3ee] w-32 shrink-0">
+              Produttore:
+            </label>
+            <input
+              id="ni-mfg"
+              type="text"
+              value={manufacturer}
+              onChange={(e) => setManufacturer(e.target.value)}
+              placeholder="Brembo / Bosch / Valeo"
+              className="erp-field w-full"
+            />
+          </div>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <label htmlFor="ni-veh" className="text-[#22d3ee] w-32 shrink-0">
+              Veicoli Compat.:
+            </label>
+            <input
+              id="ni-veh"
+              type="text"
+              value={vehicleCompatibility}
+              onChange={(e) => setVehicleCompatibility(e.target.value)}
+              placeholder="Fiat Ducato, Alfa Giulia, VW Golf..."
+              className="erp-field w-full"
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-3 pt-2">
@@ -804,7 +855,14 @@ export const WarehouseScreen: React.FC<WarehouseScreenProps> = ({
                       <div className="text-[#f0fdf4]">{item.name}</div>
                       <div className="text-[11px] text-[#22c55e]">
                         {item.category} · {item.location ?? 'Magazzino centrale'} · IVA {item.vatRate}%
+                        {item.oemCode ? ` · OEM ${item.oemCode}` : ''}
+                        {item.manufacturer ? ` (${item.manufacturer})` : ''}
                       </div>
+                      {item.vehicleCompatibility && (
+                        <div className="text-[10px] text-[#22d3ee]">
+                          Veicoli: {item.vehicleCompatibility}
+                        </div>
+                      )}
                     </td>
                     <td className="py-1.5 px-2 whitespace-nowrap font-semibold">
                       {isOut ? (

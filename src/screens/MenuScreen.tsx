@@ -23,7 +23,12 @@ export type ErpRoute =
   | 'FATTURE_SDI'
   | 'DDT'
   | 'PERSONALIZZAZIONE'
-  | 'IMPORT_CSV';
+  | 'IMPORT_CSV'
+  | 'LOG_AUDIT'
+  | 'EMAIL'
+  | 'REST_API'
+  | 'SIM_RICAMBI'
+  | 'NIS2_GDPR';
 
 interface MenuScreenProps {
   state: AccountingState;
@@ -44,6 +49,11 @@ const MENU_OPTIONS: { num: string; label: string; cmd: string; route: ErpRoute }
   { num: '10', label: 'Documenti di Trasporto (DDT ex D.P.R. 472/96) & PDF', cmd: 'WRKDDT', route: 'DDT' },
   { num: '11', label: 'Motore di Personalizzazione Ditta, Terminale & PDF', cmd: 'WRKCFG', route: 'PERSONALIZZAZIONE' },
   { num: '12', label: 'Importazione Batch File CSV (Magazzino, Partner, Scadenze)', cmd: 'CPYFRMIMPF', route: 'IMPORT_CSV' },
+  { num: '13', label: 'Log Applicativo & Amministratori di Sistema (SHA3-512)', cmd: 'WRKLOG', route: 'LOG_AUDIT' },
+  { num: '14', label: 'Comunicazioni Email Aziendali (SMTP TLS / OAuth2)', cmd: 'WRKMAIL', route: 'EMAIL' },
+  { num: '15', label: 'Integrazione REST API Esterna Prezzi & Codici Articoli', cmd: 'WRKREST', route: 'REST_API' },
+  { num: '16', label: 'Simulazione Azienda Autoricambi Italia & OEM', cmd: 'SIMAUTO', route: 'SIM_RICAMBI' },
+  { num: '17', label: 'Conformità NIS2, GDPR (UE 2016/679) & Crittografia PQC', cmd: 'NIS2', route: 'NIS2_GDPR' },
 ];
 
 export const MenuScreen: React.FC<MenuScreenProps> = ({

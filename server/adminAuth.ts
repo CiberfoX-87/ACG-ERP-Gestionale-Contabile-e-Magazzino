@@ -110,11 +110,11 @@ export class AdminAuthService {
   private getSigningKey(): Buffer {
     const rawSecret = (process.env.SESSION_SECRET ?? '').trim();
     if (rawSecret.length >= 16) {
-      return crypto.createHash('sha256').update(rawSecret).digest();
+      return crypto.createHash('sha3-512').update(rawSecret).digest();
     }
     const cfg = this.loadDedicatedConfig();
     if (cfg?.sessionSecret) {
-      return crypto.createHash('sha256').update(cfg.sessionSecret).digest();
+      return crypto.createHash('sha3-512').update(cfg.sessionSecret).digest();
     }
     return EPHEMERAL_SECRET;
   }
@@ -231,8 +231,8 @@ export class AdminAuthService {
 
     if (mode === 'ENV') {
       const expected = this.getEnvPasscode();
-      const digestInput = crypto.createHash('sha256').update(password).digest();
-      const digestExpected = crypto.createHash('sha256').update(expected).digest();
+      const digestInput = crypto.createHash('sha3-512').update(password).digest();
+      const digestExpected = crypto.createHash('sha3-512').update(expected).digest();
       return crypto.timingSafeEqual(digestInput, digestExpected);
     }
 
@@ -240,14 +240,22 @@ export class AdminAuthService {
       const cfg = this.loadDedicatedConfig();
       if (!cfg) return false;
       if (cfg.adminPasswordHash && cfg.salt) {
-        const derived = crypto.scryptSync(password, cfg.salt, 64);
+        const derived = crypto.scryptSync(password, cfg.salt, 64, {
+          N: 32768,
+          r: 8,
+          p: 1,
+          maxmem: 64 * 1024 * 1024,
+        });
         const stored = Buffer.from(cfg.adminPasswordHash, 'hex');
         if (derived.length !== stored.length) return false;
-        return crypto.timingSafeEqual(derived, stored);
+        if (crypto.timingSafeEqual(derived, stored)) return true;
+        // Fallback for hashes precomputed with Node default scrypt N=16384
+        const legacyDerived = crypto.scryptSync(password, cfg.salt, 64);
+        return legacyDerived.length === stored.length && crypto.timingSafeEqual(legacyDerived, stored);
       }
       if (cfg.adminPassword) {
-        const digestInput = crypto.createHash('sha256').update(password).digest();
-        const digestExpected = crypto.createHash('sha256').update(cfg.adminPassword).digest();
+        const digestInput = crypto.createHash('sha3-512').update(password).digest();
+        const digestExpected = crypto.createHash('sha3-512').update(cfg.adminPassword).digest();
         return crypto.timingSafeEqual(digestInput, digestExpected);
       }
       return false;
@@ -255,21 +263,27 @@ export class AdminAuthService {
 
     const record = this.cachedRecord;
     if (!record) return false;
-    const derived = crypto.scryptSync(password, record.salt, 64);
+    const derived = crypto.scryptSync(password, record.salt, 64, {
+      N: 32768,
+      r: 8,
+      p: 1,
+      maxmem: 64 * 1024 * 1024,
+    });
     const stored = Buffer.from(record.passwordHash, 'hex');
-    if (derived.length !== stored.length) return false;
-    return crypto.timingSafeEqual(derived, stored);
+    if (derived.length === stored.length && crypto.timingSafeEqual(derived, stored)) return true;
+    const legacyDerived = crypto.scryptSync(password, record.salt, 64);
+    return legacyDerived.length === stored.length && crypto.timingSafeEqual(legacyDerived, stored);
   }
 
   private issueToken(): { token: string; expiresAt: string } {
     const now = Date.now();
     const exp = now + TOKEN_TTL_MS;
     const payload = Buffer.from(
-      JSON.stringify({ sub: 'ACG_ADMIN', iat: now, exp }),
+      JSON.stringify({ sub: 'ACG_ADMIN', alg: 'HMAC-SHA3-512', iat: now, exp }),
       'utf-8'
     ).toString('base64url');
     const sig = crypto
-      .createHmac('sha256', this.getSigningKey())
+      .createHmac('sha3-512', this.getSigningKey())
       .update(payload)
       .digest('hex');
     return {
@@ -293,7 +307,9 @@ export class AdminAuthService {
     }
     const clean = this.validatePasswordPolicy(password);
     const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = crypto.scryptSync(clean, salt, 64).toString('hex');
+    const passwordHash = crypto
+      .scryptSync(clean, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+      .toString('hex');
     this.persistCredential({
       passwordHash,
       salt,
@@ -304,7 +320,7 @@ export class AdminAuthService {
     return {
       ...issued,
       status: this.getStatus(),
-      message: 'CPC9101: Password amministratore configurata su server e sessione sbloccata.',
+      message: 'CPC9101: Password amministratore configurata su server (scrypt N=32768 + HMAC-SHA3-512).',
     };
   }
 
@@ -362,7 +378,9 @@ export class AdminAuthService {
     this.resetLockout();
     const clean = this.validatePasswordPolicy(newPassword);
     const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = crypto.scryptSync(clean, salt, 64).toString('hex');
+    const passwordHash = crypto
+      .scryptSync(clean, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 })
+      .toString('hex');
     this.persistCredential({
       passwordHash,
       salt,
@@ -383,10 +401,10 @@ export class AdminAuthService {
     if (dotIdx <= 0) return false;
     const payload = rawToken.slice(0, dotIdx);
     const sigHex = rawToken.slice(dotIdx + 1);
-    if (!/^[0-9a-f]{64}$/i.test(sigHex)) return false;
+    if (!/^[0-9a-f]{128}$/i.test(sigHex)) return false;
 
     const expectedHex = crypto
-      .createHmac('sha256', this.getSigningKey())
+      .createHmac('sha3-512', this.getSigningKey())
       .update(payload)
       .digest('hex');
     const sigBuf = Buffer.from(sigHex, 'hex');

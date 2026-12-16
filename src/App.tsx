@@ -1,7 +1,8 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { TerminalFrame, FunctionKeyDef } from './components/TerminalFrame';
 import { PdfPreviewModal, DocumentPreviewPayload } from './components/PdfPreviewModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
+import { FunctionKeyHelpModal } from './components/FunctionKeyHelpModal';
 import { MenuScreen, ErpRoute } from './screens/MenuScreen';
 import { JournalScreen } from './screens/JournalScreen';
 import { LedgerAndBalanceScreen } from './screens/LedgerAndBalanceScreen';
@@ -12,9 +13,15 @@ import { InvoicesSdiScreen } from './screens/InvoicesSdiScreen';
 import { DdtScreen } from './screens/DdtScreen';
 import { CustomizationScreen } from './screens/CustomizationScreen';
 import { ImportCsvScreen } from './screens/ImportCsvScreen';
+import { AuditLogsScreen } from './screens/AuditLogsScreen';
+import { MailScreen } from './screens/MailScreen';
+import { ExternalRestScreen } from './screens/ExternalRestScreen';
+import { AutoPartsSimScreen } from './screens/AutoPartsSimScreen';
+import { Nis2GdprCryptoScreen } from './screens/Nis2GdprCryptoScreen';
 import { useErpClient } from './hooks/useErpClient';
 import { useBarcodeScanner } from './hooks/useBarcodeScanner';
 import { findWarehouseItemByScan, playScannerBeep } from './utils/barcodeSupport';
+import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from './data/autoPartsScenario';
 import type { CsvImportTarget } from './utils/csvEngine';
 
 const ROUTE_META: Record<ErpRoute, { pgm: string; title: string }> = {
@@ -31,6 +38,11 @@ const ROUTE_META: Record<ErpRoute, { pgm: string; title: string }> = {
   DDT: { pgm: 'DDT600R', title: 'DOCUMENTI DI TRASPORTO (D.D.T. DPR 472/96) & STAMPA PDF' },
   PERSONALIZZAZIONE: { pgm: 'CFG700R', title: 'MOTORE DI PERSONALIZZAZIONE DITTA (P.IVA / RAG.SOC.), TERMINALE & PDF' },
   IMPORT_CSV: { pgm: 'IMP800R', title: 'IMPORTAZIONE DATI DA FILE CSV (CPYFRMIMPF)' },
+  LOG_AUDIT: { pgm: 'LOG850R', title: 'REGISTRI AUDIT APPLICATIVO & AMMINISTRATORI (SHA3-512)' },
+  EMAIL: { pgm: 'MAL860R', title: 'COMUNICAZIONI EMAIL AZIENDALI (SMTP TLS / OAUTH2 XOAUTH2)' },
+  REST_API: { pgm: 'API870R', title: 'INTEGRAZIONE REST API ESTERNA PREZZI, CODICI ARTICOLI & OEM' },
+  SIM_RICAMBI: { pgm: 'SIM900R', title: 'SIMULATORE GESTIONE AZIENDA RICAMBI AUTO (AUTORICAMBI ITALIA)' },
+  NIS2_GDPR: { pgm: 'SEC950R', title: 'CONFORMITÀ NIS2, GDPR (REG. UE 2016/679) & CRITTOGRAFIA QUANTUM-READY' },
 };
 
 export default function App() {
@@ -64,20 +76,84 @@ export default function App() {
     importCsv,
     importCsvFileStreaming,
     resetServerDatabase,
+    fetchAuditLogs,
+    fetchMailState,
+    saveMailConfig,
+    testMailConnection,
+    sendMailMessage,
+    fetchExternalApiState,
+    createExternalApiKey,
+    revokeExternalApiKey,
+    saveExternalConnector,
+    runConnectorSync,
+    runManualPriceSkuSync,
+    loadAutoPartsScenario,
+    fetchNis2Report,
+    downloadBackupSnapshot,
+    fetchGdprReport,
+    exportGdprSubjectData,
+    anonymizeGdprSubject,
+    recordGdprBreach,
+    runGdprRetentionSweep,
+    fetchCryptoStatus,
+    runPqcSelfTest,
   } = useErpClient();
 
   const [route, setRoute] = useState<ErpRoute>('MENU');
+  const [routeHistory, setRouteHistory] = useState<ErpRoute[]>([]);
   const [warehouseMode, setWarehouseMode] = useState<WarehouseSubMode>('GIACENZE');
   const [warehouseInitialSearch, setWarehouseInitialSearch] = useState('');
   const [csvTarget, setCsvTarget] = useState<CsvImportTarget>('MAGAZZINO');
   const [preview, setPreview] = useState<DocumentPreviewPayload | null>(null);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
 
-  const navigateTo = useCallback((next: ErpRoute) => {
-    setRoute(next);
-    if (next === 'MAGAZZINO') setWarehouseMode('GIACENZE');
-    if (next === 'MOVIMENTO_MAG') setWarehouseMode('REGISTRA_MOVIMENTO');
-  }, []);
+  const navigateTo = useCallback(
+    (next: ErpRoute) => {
+      setRoute((prev) => {
+        if (prev !== next) {
+          setRouteHistory((h) => [...h.slice(-15), prev]);
+        }
+        return next;
+      });
+      if (next === 'MAGAZZINO') setWarehouseMode('GIACENZE');
+      if (next === 'MOVIMENTO_MAG') setWarehouseMode('REGISTRA_MOVIMENTO');
+    },
+    []
+  );
+
+  const goBack = useCallback(() => {
+    if (route === 'NUOVA_SCRITTURA') {
+      navigateTo('PRIMA_NOTA');
+      return;
+    }
+    if (route === 'MOVIMENTO_MAG' || (route === 'MAGAZZINO' && warehouseMode !== 'GIACENZE')) {
+      setWarehouseMode('GIACENZE');
+      setRoute('MAGAZZINO');
+      return;
+    }
+    setRouteHistory((h) => {
+      if (h.length === 0) {
+        setRoute('MENU');
+        return h;
+      }
+      const prev = h[h.length - 1];
+      setRoute(prev);
+      return h.slice(0, -1);
+    });
+  }, [route, warehouseMode, navigateTo]);
+
+  useEffect(() => {
+    if (!helpModalOpen) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'F1') {
+        e.preventDefault();
+        setHelpModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [helpModalOpen]);
 
   const openCsvWithTarget = useCallback(
     (target: CsvImportTarget) => {
@@ -89,7 +165,7 @@ export default function App() {
 
   // Global HID USB/Bluetooth Barcode Reader listener when user is not typing inside an input
   useBarcodeScanner({
-    enabled: Boolean(state && !preview && !barcodeModalOpen),
+    enabled: Boolean(state && !preview && !barcodeModalOpen && !helpModalOpen),
     onScan: (code) => {
       if (!state) return;
       const item = findWarehouseItemByScan(state.warehouseItems, code);
@@ -129,15 +205,38 @@ export default function App() {
       if (cmd === '12' || cmd === 'CPYFRMIMPF' || cmd === 'WRKIMP' || cmd === 'IMPCSV') {
         return navigateTo('IMPORT_CSV');
       }
+      if (cmd === '13' || cmd === 'WRKLOG' || cmd === 'AUDIT' || cmd === 'LOG') {
+        return navigateTo('LOG_AUDIT');
+      }
+      if (cmd === '14' || cmd === 'WRKMAIL' || cmd === 'MAIL' || cmd === 'SMTP') {
+        return navigateTo('EMAIL');
+      }
+      if (cmd === '15' || cmd === 'WRKREST' || cmd === 'REST' || cmd === 'API') {
+        return navigateTo('REST_API');
+      }
+      if (cmd === '16' || cmd === 'SIMAUTO' || cmd === 'RICAMBI' || cmd === 'AUTOPARTS') {
+        return navigateTo('SIM_RICAMBI');
+      }
+      if (cmd === '17' || cmd === 'NIS2' || cmd === 'GDPR' || cmd === 'PQC' || cmd === 'CRYPTO') {
+        return navigateTo('NIS2_GDPR');
+      }
       if (cmd === 'BARCODE' || cmd === 'SCAN' || cmd === 'F8') {
         setBarcodeModalOpen(true);
+        return;
+      }
+      if (cmd === 'HELP' || cmd === 'AIUTO' || cmd === 'F1') {
+        setHelpModalOpen(true);
         return;
       }
       if (cmd === '90' || cmd === 'RSTLIB') {
         resetServerDatabase();
         return;
       }
-      if (cmd === 'GO MAIN' || cmd === 'MENU' || cmd === '0') return navigateTo('MENU');
+      if (cmd === 'GO MAIN' || cmd === 'MENU' || cmd === '0') {
+        setRouteHistory([]);
+        setRoute('MENU');
+        return;
+      }
       if (cmd === 'F5' || cmd === 'REFRESH') {
         refreshFromServer();
         return;
@@ -145,68 +244,138 @@ export default function App() {
 
       setMessage({
         type: 'error',
-        text: `CPF0006: Comando o opzione "${cmd}" non riconosciuta. Usare 1-12, WRKPNT, WRKMAG, WRKCFG, CPYFRMIMPF, BARCODE o GO MAIN.`,
+        text: `CPF0006: Comando o opzione "${cmd}" non riconosciuta. Usare 1-17, WRKPNT, WRKMAG, WRKLOG, WRKMAIL, WRKREST, SIMAUTO, NIS2, GDPR, PQC, BARCODE o GO MAIN.`,
       });
     },
     [navigateTo, refreshFromServer, resetServerDatabase, setMessage]
   );
 
   const functionKeys: FunctionKeyDef[] = useMemo(() => {
-    const keys: FunctionKeyDef[] = [];
+    const keys: FunctionKeyDef[] = [
+      {
+        key: 'F1',
+        label: 'F1=Aiuto',
+        onClick: () => setHelpModalOpen(true),
+      },
+      {
+        key: 'F2',
+        label: 'F2=Log Audit',
+        onClick: () => navigateTo('LOG_AUDIT'),
+      },
+    ];
+
     if (route !== 'MENU') {
       keys.push({
         key: 'F3',
-        label: 'F3=Menu Principale',
-        onClick: () => navigateTo('MENU'),
+        label: 'F3=Menu',
+        onClick: () => {
+          setRouteHistory([]);
+          setRoute('MENU');
+        },
+      });
+    } else {
+      keys.push({
+        key: 'F3',
+        label: 'F3=Prima Nota',
+        onClick: () => navigateTo('PRIMA_NOTA'),
       });
     }
+
+    keys.push({
+      key: 'F4',
+      label: 'F4=Email SMTP/OAuth2',
+      onClick: () => navigateTo('EMAIL'),
+    });
+
     keys.push({
       key: 'F5',
-      label: 'F5=Aggiorna Server',
+      label: 'F5=Aggiorna',
       onClick: () => refreshFromServer(),
     });
+
     if (route === 'PRIMA_NOTA') {
       keys.push({
         key: 'F6',
         label: 'F6=Nuova Scrittura',
         onClick: () => navigateTo('NUOVA_SCRITTURA'),
       });
-    }
-    if (route === 'MAGAZZINO') {
+    } else if (route === 'MAGAZZINO' || route === 'MOVIMENTO_MAG') {
       keys.push({
         key: 'F6',
         label: 'F6=Nuovo Articolo',
-        onClick: () => setWarehouseMode('NUOVO_ARTICOLO'),
+        onClick: () => {
+          setRoute('MAGAZZINO');
+          setWarehouseMode('NUOVO_ARTICOLO');
+        },
+      });
+    } else if (route !== 'MENU') {
+      keys.push({
+        key: 'F6',
+        label: 'F6=Import CSV',
+        onClick: () => navigateTo('IMPORT_CSV'),
+      });
+    } else {
+      keys.push({
+        key: 'F6',
+        label: 'F6=Nuova Scrittura',
+        onClick: () => navigateTo('NUOVA_SCRITTURA'),
       });
     }
+
+    keys.push({
+      key: 'F7',
+      label: 'F7=REST API SKU',
+      onClick: () => navigateTo('REST_API'),
+    });
+
     keys.push({
       key: 'F8',
-      label: 'F8=Scanner Barcode',
+      label: 'F8=Barcode',
       onClick: () => setBarcodeModalOpen(true),
     });
+
+    keys.push({
+      key: 'F9',
+      label: 'F9=Sim. Ricambi',
+      onClick: () => navigateTo('SIM_RICAMBI'),
+    });
+
+    keys.push({
+      key: 'F10',
+      label: 'F10=NIS2/GDPR/PQC',
+      onClick: () => navigateTo('NIS2_GDPR'),
+    });
+
+    keys.push({
+      key: 'F11',
+      label: 'F11=Personalizza',
+      onClick: () => navigateTo('PERSONALIZZAZIONE'),
+    });
+
     if (route !== 'MENU') {
       keys.push({
         key: 'F12',
         label: 'F12=Indietro',
-        onClick: () => {
-          if (route === 'NUOVA_SCRITTURA') navigateTo('PRIMA_NOTA');
-          else if (route === 'MOVIMENTO_MAG' || warehouseMode !== 'GIACENZE') {
-            setWarehouseMode('GIACENZE');
-            setRoute('MAGAZZINO');
-          } else {
-            navigateTo('MENU');
-          }
-        },
+        onClick: goBack,
+      });
+    } else {
+      keys.push({
+        key: 'F12',
+        label: 'F12=Fatture SDI',
+        onClick: () => navigateTo('FATTURE_SDI'),
       });
     }
+
     return keys;
-  }, [route, warehouseMode, navigateTo, refreshFromServer]);
+  }, [route, navigateTo, refreshFromServer, goBack]);
 
   if (!state) {
     return (
       <div className="min-h-screen bg-[#020503] text-[#4ade80] flex items-center justify-center p-6 font-mono text-sm">
         <div className="border border-[#166534] bg-[#040a05] p-6 space-y-2 max-w-md w-full">
-          <div className="text-[#22d3ee] font-semibold">{session.systemName} · SESSIONE {session.workstation}</div>
+          <div className="text-[#22d3ee] font-semibold">
+            {session.systemName} · SESSIONE {session.workstation}
+          </div>
           <div>{message.text}</div>
         </div>
       </div>
@@ -226,7 +395,7 @@ export default function App() {
         busy={busy}
         message={message}
         functionKeys={functionKeys}
-        disableGlobalKeys={Boolean(preview || barcodeModalOpen)}
+        disableGlobalKeys={Boolean(preview || barcodeModalOpen || helpModalOpen)}
         onCommandSubmit={handleCommand}
       >
         {route === 'MENU' && (
@@ -341,6 +510,87 @@ export default function App() {
             }}
           />
         )}
+
+        {route === 'LOG_AUDIT' && (
+          <AuditLogsScreen
+            adminUnlocked={adminUnlocked}
+            adminStatus={adminStatus}
+            onLoginAdmin={loginAdmin}
+            onFetchLogs={fetchAuditLogs}
+          />
+        )}
+
+        {route === 'EMAIL' && (
+          <MailScreen
+            companyName={state.company.ragioneSociale}
+            adminUnlocked={adminUnlocked}
+            adminStatus={adminStatus}
+            onLoginAdmin={loginAdmin}
+            onFetchMailState={fetchMailState}
+            onSaveMailConfig={saveMailConfig}
+            onTestMailConnection={testMailConnection}
+            onSendMail={sendMailMessage}
+          />
+        )}
+
+        {route === 'REST_API' && (
+          <ExternalRestScreen
+            adminUnlocked={adminUnlocked}
+            adminStatus={adminStatus}
+            onLoginAdmin={loginAdmin}
+            onFetchExternalState={fetchExternalApiState}
+            onCreateApiKey={createExternalApiKey}
+            onRevokeApiKey={revokeExternalApiKey}
+            onSaveConnector={saveExternalConnector}
+            onRunConnectorSync={runConnectorSync}
+            onRunManualSync={runManualPriceSkuSync}
+          />
+        )}
+
+        {route === 'SIM_RICAMBI' && (
+          <AutoPartsSimScreen
+            state={state}
+            onLoadScenario={loadAutoPartsScenario}
+            onSyncPricesSample={() =>
+              runManualPriceSkuSync(AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE, true)
+            }
+            onRegisterBarcodeMovement={async (itemId) => {
+              const target = state.warehouseItems.find((w) => w.id === itemId);
+              if (!target) return { ok: false, error: 'Articolo non trovato' };
+              return registerStockMovement({
+                date: '2026-11-19',
+                itemId: target.id,
+                type: 'CARICO',
+                quantity: 10,
+                unitCost: target.lastPurchaseCost || target.averageCost,
+                documentRef: 'BARCODE-SIM-2026',
+                note: 'Carico rapido simulatore ricambi auto',
+              });
+            }}
+            onSendSimulatedEmail={(to, subject, textBody) =>
+              sendMailMessage({ to, subject, textBody, simulateIfDisabled: true })
+            }
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {route === 'NIS2_GDPR' && (
+          <Nis2GdprCryptoScreen
+            state={state}
+            adminUnlocked={adminUnlocked}
+            adminStatus={adminStatus}
+            onLoginAdmin={loginAdmin}
+            onFetchNis2Report={fetchNis2Report}
+            onDownloadBackupSnapshot={downloadBackupSnapshot}
+            onFetchGdprReport={fetchGdprReport}
+            onExportGdprSubject={exportGdprSubjectData}
+            onAnonymizeGdprSubject={anonymizeGdprSubject}
+            onRecordGdprBreach={recordGdprBreach}
+            onRunGdprRetentionSweep={runGdprRetentionSweep}
+            onFetchCryptoStatus={fetchCryptoStatus}
+            onRunPqcSelfTest={runPqcSelfTest}
+          />
+        )}
       </TerminalFrame>
 
       <BarcodeScannerModal
@@ -352,6 +602,14 @@ export default function App() {
           setWarehouseInitialSearch(q);
           navigateTo('MAGAZZINO');
         }}
+      />
+
+      <FunctionKeyHelpModal
+        open={helpModalOpen}
+        programId={meta.pgm}
+        screenTitle={meta.title}
+        activeKeys={functionKeys}
+        onClose={() => setHelpModalOpen(false)}
       />
 
       <PdfPreviewModal preview={preview} onClose={() => setPreview(null)} />

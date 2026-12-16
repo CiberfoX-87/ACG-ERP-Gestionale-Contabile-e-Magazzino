@@ -5,7 +5,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AdminAuthService } from './adminAuth.ts';
+import { AuditLogger } from './auditLogger.ts';
 import { ErpDatabase, ErpServerError } from './database.ts';
+import { ExternalApiService } from './externalApi.ts';
+import { GdprComplianceService } from './gdprCompliance.ts';
+import { MailService } from './mailService.ts';
+import { evaluateNis2Compliance } from './nis2Compliance.ts';
+import { QuantumCryptoService, hashSha3_512 } from './quantumCrypto.ts';
 import { generateFatturaPaXml } from '../src/utils/sdiAndReverseCharge.ts';
 
 test('ErpDatabase enforces server-side Partita Doppia, P.IVA, CMP stock, and atomic schedule settlement', () => {
@@ -556,5 +562,288 @@ test('AdminAuthService locks out repeated invalid login attempts with CPF9108', 
     if (fs.existsSync(tmpConfig)) fs.unlinkSync(tmpConfig);
   }
 });
+
+test('QuantumCryptoService provides ML-KEM-768 + X25519 + ML-DSA-65 roundtrip and AES-256-GCM secret sealing', () => {
+  const tmpVault = path.join(os.tmpdir(), `erp-pqc-${Date.now()}.json`);
+  try {
+    const pqc = new QuantumCryptoService(tmpVault);
+    const posture = pqc.getCryptoPosture();
+    assert.equal(posture.vaultInitialized, true);
+    assert.match(posture.kemAlgorithm, /ML-KEM-768/);
+    assert.match(posture.signatureAlgorithm, /ML-DSA-65/);
+
+    const sealed = pqc.sealSecret('TopSecretSmtpPass!2026', 'mail:smtpPassword');
+    assert.ok(sealed.startsWith('PQC1:'));
+    assert.equal(sealed.includes('TopSecretSmtpPass'), false);
+    assert.equal(pqc.unsealSecret(sealed, 'mail:smtpPassword'), 'TopSecretSmtpPass!2026');
+    // Context AAD mismatch fails decryption cleanly
+    assert.equal(pqc.unsealSecret(sealed, 'wrong:context'), '');
+
+    const rt = pqc.runSelfTest();
+    assert.equal(rt.ok, true);
+    assert.equal(rt.verified, true);
+    assert.equal(rt.signatureVerified, true);
+    assert.equal(rt.sharedSecretBits, 256);
+    assert.equal(rt.vaultSealVerified, true);
+  } finally {
+    if (fs.existsSync(tmpVault)) fs.unlinkSync(tmpVault);
+  }
+});
+
+test('AuditLogger maintains dual APP/SYS_ADMIN SHA3-512 hash chain, redacts secrets, and detects disk tampering', () => {
+  const tmpLog = path.join(os.tmpdir(), `erp-audit-${Date.now()}.json`);
+  try {
+    const logger = new AuditLogger(tmpLog);
+    logger.logApp({
+      severity: 'INFO',
+      category: 'PRIMA_NOTA',
+      code: 'CPC4101',
+      action: 'Registrazione fattura',
+      outcome: 'SUCCESS',
+      details: 'Authorization: Bearer secret_token_should_be_redacted password=MySecret123',
+    });
+    logger.logSysAdmin({
+      severity: 'WARN',
+      category: 'SICUREZZA',
+      code: 'CPF9102',
+      action: 'Tentativo accesso',
+      outcome: 'DENIED',
+      details: 'Password errata da PDL-99',
+      nis2Tag: 'ART21-ACCESS',
+    });
+
+    const check = logger.verifyChain();
+    assert.equal(check.valid, true);
+    assert.equal(check.checkedEntries, 2);
+
+    const appLogs = logger.query({ stream: 'APP' });
+    assert.equal(appLogs.length, 1);
+    assert.equal(appLogs[0].details.includes('secret_token_should_be_redacted'), false);
+    assert.equal(appLogs[0].details.includes('MySecret123'), false);
+    assert.match(appLogs[0].entryHash, /^[0-9a-f]{128}$/);
+
+    // Tamper on disk and reload -> verifyChain must fail
+    const raw = JSON.parse(fs.readFileSync(tmpLog, 'utf-8')) as { entries: { details: string }[] };
+    raw.entries[0].details = 'TAMPERED_DETAILS';
+    fs.writeFileSync(tmpLog, JSON.stringify(raw), 'utf-8');
+
+    const tamperedLogger = new AuditLogger(tmpLog);
+    const badCheck = tamperedLogger.verifyChain();
+    assert.equal(badCheck.valid, false);
+  } finally {
+    if (fs.existsSync(tmpLog)) fs.unlinkSync(tmpLog);
+  }
+});
+
+test('MailService seals secrets at rest, validates addresses/SSRF OAuth URLs, and queues simulated dispatches', async () => {
+  const tmpMail = path.join(os.tmpdir(), `erp-mail-${Date.now()}.json`);
+  try {
+    const mail = new MailService(tmpMail);
+
+    // Rejects private/localhost OAuth2 token URL (SSRF)
+    assert.throws(
+      () =>
+        mail.updateConfig({
+          authMode: 'OAUTH2_CUSTOM',
+          host: 'smtp.office365.com',
+          port: 587,
+          fromEmail: 'contabilita@officinerossi.it',
+          oauthTokenUrl: 'https://169.254.169.254/latest/meta-data/',
+        }),
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF8203'
+    );
+
+    const pub = mail.updateConfig({
+      enabled: false,
+      authMode: 'OAUTH2_MICROSOFT',
+      host: 'smtp.office365.com',
+      port: 587,
+      fromName: 'Autoricambi Italia',
+      fromEmail: 'fatture@autoricambi.it',
+      username: 'fatture@autoricambi.it',
+      oauthClientId: 'client-id-123',
+      oauthClientSecret: 'SuperSecretOAuthClient!9',
+      oauthRefreshToken: 'RefreshTokenOAuth!9',
+    });
+    assert.equal(pub.hasOauthClientSecret, true);
+    assert.equal(pub.hasOauthRefreshToken, true);
+
+    const diskContent = fs.readFileSync(tmpMail, 'utf-8');
+    assert.equal(diskContent.includes('SuperSecretOAuthClient'), false);
+    assert.equal(diskContent.includes('RefreshTokenOAuth'), false);
+    assert.match(diskContent, /PQC1:/);
+
+    // Rejects header-injection / invalid email
+    await assert.rejects(
+      () =>
+        mail.sendMail({
+          to: 'bad@example.com\r\nBcc:evil@attacker.tld',
+          subject: 'Test',
+          textBody: 'Body',
+        }),
+      (err: unknown) => err instanceof ErpServerError && err.code === 'CPF8201'
+    );
+
+    const sent = await mail.sendMail({
+      to: 'officina@clienti.it',
+      subject: 'Fattura cortesia',
+      textBody: 'In allegato documentazione contabile.',
+      simulateIfDisabled: true,
+    });
+    assert.equal(sent.record.status, 'SIMULATED');
+  } finally {
+    if (fs.existsSync(tmpMail)) fs.unlinkSync(tmpMail);
+  }
+});
+
+test('ExternalApiService enforces SHA3-512 scoped API keys and blocks SSRF connectors', () => {
+  const tmpExt = path.join(os.tmpdir(), `erp-ext-${Date.now()}.json`);
+  try {
+    const ext = new ExternalApiService(tmpExt);
+    const created = ext.createApiKey('B2B Listini', ['items:read']);
+    assert.ok(created.plainTextKey.startsWith('acg_ext_'));
+
+    // Disk must store SHA3-512 (128 hex chars), not plaintext key
+    const diskText = fs.readFileSync(tmpExt, 'utf-8');
+    assert.equal(diskText.includes(created.plainTextKey), false);
+    assert.ok(diskText.includes(hashSha3_512(created.plainTextKey)));
+
+    // Scope enforcement
+    assert.ok(ext.verifyApiKey(created.plainTextKey, 'items:read'));
+    assert.equal(ext.verifyApiKey(created.plainTextKey, 'prices:write'), null);
+
+    // SSRF protections at save-time
+    for (const ssrfUrl of [
+      'http://127.0.0.1:8080/items',
+      'http://localhost:3000/api/state',
+      'http://169.254.169.254/latest/meta-data/',
+      'https://internal-db.internal/feed',
+    ]) {
+      assert.throws(
+        () => ext.upsertConnector({ name: 'SSRF Test', endpointUrl: ssrfUrl }),
+        (err: unknown) => err instanceof ErpServerError && err.code === 'CPF8302'
+      );
+    }
+
+    // Valid connector seals apiKey on disk
+    ext.upsertConnector({
+      name: 'Fornitore Bosch API',
+      endpointUrl: 'https://api.ricambiauto.example.it/v1/catalog',
+      apiKey: 'BoschSecretFeedKey!2026',
+    });
+    const afterDisk = fs.readFileSync(tmpExt, 'utf-8');
+    assert.equal(afterDisk.includes('BoschSecretFeedKey'), false);
+    assert.match(afterDisk, /PQC1:/);
+
+    // Revoking key invalidates access
+    ext.revokeApiKey(created.keySummary.id);
+    assert.equal(ext.verifyApiKey(created.plainTextKey, 'items:read'), null);
+  } finally {
+    if (fs.existsSync(tmpExt)) fs.unlinkSync(tmpExt);
+  }
+});
+
+test('Auto Parts scenario, GDPR Art. 15/17/20/33 workflows, and NIS2 assessment work cohesively', () => {
+  const tmpDb = path.join(os.tmpdir(), `erp-gdpr-db-${Date.now()}.json`);
+  const tmpAdmin = path.join(os.tmpdir(), `erp-gdpr-adm-${Date.now()}.json`);
+  const tmpLog = path.join(os.tmpdir(), `erp-gdpr-log-${Date.now()}.json`);
+  const tmpMail = path.join(os.tmpdir(), `erp-gdpr-mail-${Date.now()}.json`);
+  const tmpExt = path.join(os.tmpdir(), `erp-gdpr-ext-${Date.now()}.json`);
+  const tmpGdpr = path.join(os.tmpdir(), `erp-gdpr-state-${Date.now()}.json`);
+  const tmpVault = path.join(os.tmpdir(), `erp-gdpr-vault-${Date.now()}.json`);
+
+  try {
+    const db = new ErpDatabase(tmpDb);
+    const adminAuth = new AdminAuthService(tmpAdmin, 'AdminSecurePass!2026');
+    const logger = new AuditLogger(tmpLog);
+    const mail = new MailService(tmpMail);
+    const ext = new ExternalApiService(tmpExt);
+    const gdpr = new GdprComplianceService(tmpGdpr);
+    const pqc = new QuantumCryptoService(tmpVault);
+
+    // 1. Load Automotive Spare Parts scenario & apply REST SKU/price updates
+    const scenario = db.loadAutoPartsScenario();
+    assert.match(scenario.state.company.ragioneSociale, /Autoricambi Italia/);
+    assert.ok(scenario.state.warehouseItems.some((i) => i.oemCode === '1K0615301AA'));
+
+    const syncRes = db.applyExternalPriceSkuUpdates(
+      [
+        { sku: 'BRM-09977211', sellingPrice: 149.9 },
+        {
+          sku: 'NEW-OEM-01',
+          oemCode: '8K0698151F',
+          manufacturer: 'ATE',
+          name: 'Pastiglie Posteriori ATE Ceramic',
+          sellingPrice: 74.5,
+          quantity: 12,
+        },
+      ],
+      { createIfMissing: true }
+    );
+    assert.equal(syncRes.syncResult.updatedCount, 1);
+    assert.equal(syncRes.syncResult.createdCount, 1);
+
+    // 2. GDPR Art. 15/20 portability export & Art. 17 anonymization preserving accounting entries
+    const partnerId = db.getState().partners[0].id;
+    const journalCountBefore = db.getState().journalEntries.length;
+    const portability = db.exportPartnerGdprData(partnerId);
+    assert.equal(portability.partner.id, partnerId);
+    assert.match(portability.legalBasis, /Art\. 15.*Art\. 20/i);
+
+    const anon = db.anonymizePartnerGdpr(partnerId, 'Esercizio diritto oblio');
+    const anonPartner = anon.state.partners.find((p) => p.id === partnerId)!;
+    assert.match(anonPartner.ragioneSociale, /^SOGGETTO ANONIMIZZATO GDPR-/);
+    assert.equal(anonPartner.email, '');
+    assert.equal(anon.state.journalEntries.length, journalCountBefore);
+
+    // 3. GDPR Art. 33 breach + Art. 5 retention sweep + NIS2 report
+    const breach = gdpr.recordBreach({
+      reportedBy: 'DPO',
+      severity: 'BASSA',
+      summary: 'Accesso anomalo segnalato e contenuto immediatamente.',
+      affectedDataCategories: 'Log sessione',
+      estimatedSubjects: 1,
+      garanteNotified72h: true,
+      containmentActions: 'Token revocato.',
+    });
+    assert.ok(breach.id.startsWith('DBR-'));
+    gdpr.markRetentionSweepRun();
+
+    logger.logApp({
+      severity: 'INFO',
+      category: 'SIMULATORE',
+      code: 'CPC9001',
+      action: 'Caricato scenario autoricambi',
+      outcome: 'SUCCESS',
+      details: 'OK',
+    });
+
+    const gdprReport = gdpr.evaluate({
+      state: db.getState(),
+      adminAuth,
+      auditLogger: logger,
+      externalApi: ext,
+      quantumCrypto: pqc,
+    });
+    assert.ok(gdprReport.percentage >= 90);
+    assert.equal(gdprReport.anonymizedPartnersCount, 1);
+    assert.equal(gdprReport.breaches.length, 1);
+
+    const nis2Report = evaluateNis2Compliance({
+      state: db.getState(),
+      adminAuth,
+      auditLogger: logger,
+      mailService: mail,
+      externalApi: ext,
+    });
+    assert.equal(nis2Report.logChainValid, true);
+    assert.ok(nis2Report.controls.some((c) => c.id === 'NIS2-CRY-08' && /ML-KEM-768/.test(c.evidence)));
+  } finally {
+    for (const f of [tmpDb, tmpAdmin, tmpLog, tmpMail, tmpExt, tmpGdpr, tmpVault]) {
+      if (fs.existsSync(f)) fs.unlinkSync(f);
+    }
+  }
+});
+
 
 

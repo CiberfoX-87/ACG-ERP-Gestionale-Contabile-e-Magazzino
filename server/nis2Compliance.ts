@@ -9,6 +9,8 @@ import type { AuditLogger } from './auditLogger.ts';
 import type { ExternalApiService } from './externalApi.ts';
 import type { MailService } from './mailService.ts';
 
+import { sharedQuantumCrypto } from './quantumCrypto.ts';
+
 function scoreFromStatus(status: Nis2ControlStatus, maxScore: number): number {
   if (status === 'CONFORME') return maxScore;
   if (status === 'PARZIALE') return Math.round(maxScore * 0.6);
@@ -29,6 +31,7 @@ export function evaluateNis2Compliance(deps: {
   const mailCfg = mailService.getPublicConfig();
   const apiKeys = externalApi.listKeys();
   const activeKeys = apiKeys.filter((k) => k.active);
+  const cryptoPosture = sharedQuantumCrypto.getCryptoPosture();
 
   const controls: Nis2ControlItem[] = [];
 
@@ -57,12 +60,12 @@ export function evaluateNis2Compliance(deps: {
     id: 'NIS2-LOG-02',
     article: 'Art. 21(2)(b)',
     domain: 'Gestione Incidenti & Audit',
-    title: 'Log separati Applicativo / SysAdmin con catena crittografica integrità',
+    title: 'Log separati Applicativo / SysAdmin con catena crittografica SHA3-512',
     status: c2Status,
     score: scoreFromStatus(c2Status, 12),
     maxScore: 12,
     evidence: chainCheck.valid
-      ? `Catena SHA-256 integra (${chainCheck.checkedEntries} eventi verificati su stream APP e SYS_ADMIN).`
+      ? `Catena SHA3-512 integra (${chainCheck.checkedEntries} eventi verificati su stream APP e SYS_ADMIN).`
       : `Anomalia rilevata nella catena log: ${chainCheck.reason}`,
     remediation: chainCheck.valid
       ? undefined
@@ -91,13 +94,13 @@ export function evaluateNis2Compliance(deps: {
     id: 'NIS2-SUP-04',
     article: 'Art. 21(2)(d)',
     domain: 'Sicurezza Supply Chain & API',
-    title: 'Chiavi REST API esterne con scope minimi, hash SHA-256 e blocco SSRF',
+    title: 'Chiavi REST API esterne con scope minimi, hash SHA3-512 e blocco SSRF',
     status: c4Status,
     score: scoreFromStatus(c4Status, 10),
     maxScore: 10,
     evidence:
       activeKeys.length > 0
-        ? `${activeKeys.length} chiavi REST API attive con hash server-side, controllo anti-SSRF su connettori esterni e validazione SDI.`
+        ? `${activeKeys.length} chiavi REST API attive con hash SHA3-512 server-side, controllo anti-SSRF su connettori esterni e validazione SDI.`
         : 'Protezioni anti-SSRF e schema REST attive; nessuna chiave esterna emessa al momento.',
     remediation:
       activeKeys.length > 0
@@ -144,26 +147,28 @@ export function evaluateNis2Compliance(deps: {
       'Identificativi PDL validati [A-Z0-9_-]{1,32}, sanitizzazione caratteri di controllo TUI e verifica complessità password (6-128 caratteri).',
   });
 
-  // 8. Art. 21(2)(h) Cryptography (Transit & At-Rest)
+  // 8. Art. 21(2)(h) Quantum-Ready Cryptography (Transit & At-Rest)
   const mailSecure =
     mailCfg.enabled &&
     (mailCfg.authMode !== 'SMTP_PLAIN' || mailCfg.requireTls || mailCfg.secure);
   const c8Status: Nis2ControlStatus = mailCfg.enabled
-    ? mailSecure
+    ? mailSecure && cryptoPosture.quantumReady
       ? 'CONFORME'
       : 'PARZIALE'
-    : 'CONFORME';
+    : cryptoPosture.quantumReady
+    ? 'CONFORME'
+    : 'PARZIALE';
   controls.push({
     id: 'NIS2-CRY-08',
     article: 'Art. 21(2)(h)',
-    domain: 'Crittografia & Protezione Segreti',
-    title: 'Hashing scrypt, token HMAC-SHA256, GnuPG OpenPGP (Rust) & SMTP TLS/OAuth2',
+    domain: 'Crittografia Quantum-Ready & Segreti',
+    title: 'PQC ML-KEM-768 + X25519, ML-DSA-65, AES-256-GCM, scrypt N=32768 & HMAC-SHA3-512',
     status: c8Status,
     score: scoreFromStatus(c8Status, 10),
     maxScore: 10,
     evidence: mailCfg.enabled
-      ? `Canale mail configurato in modalità ${mailCfg.authMode} (${mailCfg.requireTls || mailCfg.secure ? 'TLS verificato' : 'TLS opzionale'}); credenziali cifrate con scrypt/HMAC.`
-      : 'Credenziali admin con scrypt+timingSafeEqual, token Bearer HMAC-SHA256 in memoria e modulo Rust/MariaDB con GnuPG OpenPGP + Blind Index HMAC.',
+      ? `Suite PQC attiva (${cryptoPosture.kemAlgorithm}); canale mail ${mailCfg.authMode} (${mailCfg.requireTls || mailCfg.secure ? 'TLS verificato' : 'TLS opzionale'}) con segreti cifrati AES-256-GCM.`
+      : `Crittografia Quantum-Ready attiva: ${cryptoPosture.kemAlgorithm}, ${cryptoPosture.signatureAlgorithm}, ${cryptoPosture.hashAlgorithm} e GnuPG AES256/SHA512 + HMAC-SHA512 su Rust.`,
     remediation:
       c8Status === 'PARZIALE'
         ? 'Abilitare STARTTLS, SSL/TLS o OAuth2 XOAUTH2 nelle impostazioni email.'

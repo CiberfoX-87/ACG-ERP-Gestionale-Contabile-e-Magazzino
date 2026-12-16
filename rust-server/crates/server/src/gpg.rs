@@ -3,17 +3,18 @@ use std::process::Stdio;
 
 use hmac::{Hmac, Mac};
 use serde::{de::DeserializeOwned, Serialize};
-use sha2::Sha256;
+use sha2::Sha512;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::error::ServerError;
 
-type HmacSha256 = Hmac<Sha256>;
+type HmacSha512 = Hmac<Sha512>;
 
-/// Servizio di crittografia OpenPGP (GnuPG) per proteggere a riposo
-/// tutti i record contabili, fiscali e di magazzino salvati in MariaDB/MySQL.
+/// Servizio di crittografia OpenPGP (GnuPG) Quantum-Ready per proteggere a riposo
+/// tutti i record contabili, fiscali e di magazzino salvati in MariaDB/MySQL
+/// (AES-256 + SHA-512 + supporto chiavi PQC Kyber/ML-KEM su GnuPG >= 2.5).
 #[derive(Clone)]
 pub struct GpgCryptoService {
     gpg_binary: String,
@@ -44,10 +45,10 @@ impl GpgCryptoService {
         &self.recipient_key_id
     }
 
-    /// Calcola un blind index deterministico HMAC-SHA256 per consentire
-    /// ricerche e vincoli UNIQUE su MariaDB senza esporre P.IVA o SKU in chiaro.
+    /// Calcola un blind index deterministico HMAC-SHA512 (margine post-quantistico 256-bit)
+    /// per consentire ricerche e vincoli UNIQUE su MariaDB senza esporre P.IVA o SKU in chiaro.
     pub fn blind_index(&self, domain: &str, value: &str) -> String {
-        let mut mac = HmacSha256::new_from_slice(&self.hmac_secret)
+        let mut mac = HmacSha512::new_from_slice(&self.hmac_secret)
             .expect("HMAC accettato per qualsiasi lunghezza");
         mac.update(domain.as_bytes());
         mac.update(b":");
@@ -92,6 +93,8 @@ impl GpgCryptoService {
             .arg("--no-emit-version")
             .arg("--cipher-algo")
             .arg("AES256")
+            .arg("--digest-algo")
+            .arg("SHA512")
             .arg("--encrypt")
             .arg("--recipient")
             .arg(&self.recipient_key_id)

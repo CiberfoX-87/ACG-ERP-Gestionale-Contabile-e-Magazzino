@@ -1,0 +1,68 @@
+name: CI - Build, Test, Security & Docker
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+permissions:
+  contents: read
+
+jobs:
+  node-erp-ci:
+    name: Node.js / TypeScript ERP & Security Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run unit, SDI, CSV, GDPR, NIS2 & Quantum Crypto tests
+        run: npx tsx --test src/utils/*.test.ts server/*.test.ts
+
+      - name: Build Vite bundle
+        run: npm run build
+
+      - name: Verify production Docker build
+        run: docker build -t acg-erp-server:ci -f Dockerfile .
+
+  rust-client-and-server:
+    name: Rust PDL Client (${{ matrix.os }}) & Server Check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check formatting & Clippy (client)
+        working-directory: client
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rust PDL client tests
+        working-directory: client
+        run: cargo test --workspace
+
+      - name: Check Rust server (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: rust-server
+        run: |
+          cargo fmt --all -- --check
+          cargo check --workspace

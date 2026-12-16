@@ -11,7 +11,7 @@ CARGO   ?= $(shell command -v cargo 2>/dev/null)
 DESTDIR ?=
 INSTALL ?= install
 
-.PHONY: all web client server-rust test lint install clean help
+.PHONY: all web client server-rust docker-build docker-up docker-down release test lint install clean help
 
 all: web
 	@if [ -n "$(CARGO)" ] && [ -x "$(CARGO)" ]; then \
@@ -26,6 +26,9 @@ help:
 	@echo "  make web          - Compila bundle frontend Vite/React (npm run build)"
 	@echo "  make client       - Compila il client terminale nativo in client/"
 	@echo "  make server-rust  - Compila il server Rust/MariaDB/GPG in rust-server/"
+	@echo "  make docker-build - Costruisce l'immagine Docker hardened del server ERP"
+	@echo "  make docker-up    - Avvia il server ERP in container con docker compose"
+	@echo "  make release      - Genera archivi multipiattaforma e checksum SHA256/SHA512"
 	@echo "  make test         - Esegue tutti i test TypeScript (e Rust se Cargo e' presente)"
 	@echo "  make lint         - Verifica tipi TypeScript (npm run lint)"
 	@echo "  make install      - Installa client PDL (se compilabile) e asset web in PREFIX"
@@ -45,6 +48,18 @@ server-rust:
 		echo "Errore: toolchain Rust ('cargo') non trovata nel PATH." >&2; exit 1; \
 	fi
 	cd rust-server && $(CARGO) build --release
+
+docker-build:
+	docker build -t acg-erp-server:2.0.0 -f Dockerfile .
+
+docker-up:
+	docker compose up -d --build
+
+docker-down:
+	docker compose down
+
+release:
+	sh ./scripts/build-release.sh
 
 test:
 	@if [ -z "$(NPX)" ] || [ ! -x "$(NPX)" ]; then \

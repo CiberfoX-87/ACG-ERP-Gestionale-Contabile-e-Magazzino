@@ -4,12 +4,16 @@ import type {
   AuditLogEntry,
   BusinessPartner,
   CompanyProfile,
+  CryptoPostureReport,
   CustomizationProfile,
   DdtLine,
   DocumentTipo,
   ExternalApiKeySummary,
   ExternalRestConnector,
   ExternalSyncResult,
+  GdprAssessmentReport,
+  GdprBreachRecord,
+  GdprDataSubjectExport,
   InvoiceLine,
   JournalCausal,
   JournalLine,
@@ -21,6 +25,7 @@ import type {
   MovementType,
   Nis2AssessmentReport,
   PaymentMethod,
+  PqcSelfTestResult,
   PriceSkuUpdatePayload,
   ReverseChargeNatura,
   ScheduleDirection,
@@ -813,6 +818,138 @@ export function useErpClient() {
     return { ok: true, snapshot: data.snapshot };
   }, [adminToken]);
 
+  const fetchGdprReport = useCallback(async (): Promise<{
+    ok: boolean;
+    report?: GdprAssessmentReport;
+    error?: string;
+  }> => {
+    const res = await fetch('/api/gdpr/report', {
+      headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, report: data.report };
+  }, [adminToken]);
+
+  const exportGdprSubjectData = useCallback(
+    async (partnerId: string): Promise<{
+      ok: boolean;
+      exportPackage?: GdprDataSubjectExport;
+      error?: string;
+    }> => {
+      const res = await fetch(`/api/gdpr/subject/${encodeURIComponent(partnerId)}/export`, {
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) return { ok: false, error: data.error };
+      return { ok: true, exportPackage: data.exportPackage };
+    },
+    [adminToken]
+  );
+
+  const anonymizeGdprSubject = useCallback(
+    async (partnerId: string, reason?: string) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Autenticazione amministratore / DPO richiesta.' };
+      }
+      return executePost(
+        `/api/gdpr/subject/${encodeURIComponent(partnerId)}/anonymize`,
+        'POST',
+        { reason },
+        { Authorization: `Bearer ${adminToken}` }
+      );
+    },
+    [adminToken, executePost]
+  );
+
+  const recordGdprBreach = useCallback(
+    async (payload: {
+      severity: GdprBreachRecord['severity'];
+      summary: string;
+      affectedDataCategories: string;
+      estimatedSubjects: number;
+      garanteNotified72h: boolean;
+      subjectsNotified: boolean;
+      containmentActions: string;
+    }) => {
+      if (!adminToken) {
+        return { ok: false, error: 'CPF9102: Autenticazione amministratore / DPO richiesta.' };
+      }
+      const res = await fetch('/api/gdpr/breach', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setMessage({ type: 'error', text: data.error });
+        return { ok: false, error: data.error };
+      }
+      setMessage({ type: 'ok', text: data.message });
+      return { ok: true, breach: data.breach as GdprBreachRecord };
+    },
+    [adminToken]
+  );
+
+  const runGdprRetentionSweep = useCallback(async () => {
+    if (!adminToken) {
+      return { ok: false, error: 'CPF9102: Autenticazione amministratore richiesta.' };
+    }
+    const res = await fetch('/api/gdpr/retention-sweep', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      setMessage({ type: 'error', text: data.error });
+      return { ok: false, error: data.error };
+    }
+    setMessage({ type: 'ok', text: data.message });
+    return { ok: true };
+  }, [adminToken]);
+
+  const fetchCryptoStatus = useCallback(async (): Promise<{
+    ok: boolean;
+    posture?: CryptoPostureReport;
+    error?: string;
+  }> => {
+    const res = await fetch('/api/crypto/status');
+    const data = await res.json();
+    if (!res.ok || !data.ok) return { ok: false, error: data.error };
+    return { ok: true, posture: data.posture };
+  }, []);
+
+  const runPqcSelfTest = useCallback(async (): Promise<{
+    ok: boolean;
+    result?: PqcSelfTestResult;
+    posture?: CryptoPostureReport;
+    error?: string;
+  }> => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/crypto/pqc-self-test', {
+        method: 'POST',
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : undefined,
+      });
+      const data = await res.json();
+      setMessage({
+        type: data.ok ? 'ok' : 'error',
+        text: data.message ?? data.error ?? 'Test PQC completato.',
+      });
+      return {
+        ok: Boolean(data.ok),
+        result: data.result,
+        posture: data.posture,
+        error: data.error,
+      };
+    } finally {
+      setBusy(false);
+    }
+  }, [adminToken]);
+
   return {
     state,
     session,
@@ -857,5 +994,12 @@ export function useErpClient() {
     loadAutoPartsScenario,
     fetchNis2Report,
     downloadBackupSnapshot,
+    fetchGdprReport,
+    exportGdprSubjectData,
+    anonymizeGdprSubject,
+    recordGdprBreach,
+    runGdprRetentionSweep,
+    fetchCryptoStatus,
+    runPqcSelfTest,
   };
 }

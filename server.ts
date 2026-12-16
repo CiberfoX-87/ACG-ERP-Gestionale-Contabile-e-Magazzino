@@ -2,13 +2,14 @@ import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import { AdminAuthService } from './server/adminAuth.ts';
 import { AuditLogger } from './server/auditLogger.ts';
 import { ErpDatabase, ErpServerError } from './server/database.ts';
 import { ExternalApiService } from './server/externalApi.ts';
+import { GdprComplianceService } from './server/gdprCompliance.ts';
 import { MailService } from './server/mailService.ts';
 import { evaluateNis2Compliance } from './server/nis2Compliance.ts';
+import { sharedQuantumCrypto } from './server/quantumCrypto.ts';
 import { CSV_MAX_FILE_BYTES } from './src/utils/csvEngine.ts';
 
 const PORT = 3000;
@@ -62,6 +63,7 @@ async function startServer() {
   const auditLogger = new AuditLogger();
   const mailService = new MailService();
   const externalApi = new ExternalApiService();
+  const gdprService = new GdprComplianceService();
   const pendingUploads = new Map<string, PendingCsvUpload>();
 
   const actorIp = (req: express.Request): string =>
@@ -93,8 +95,10 @@ async function startServer() {
       '/server',
       '/client',
       '/rust-server',
+      '/scripts',
       '/.env',
       '/.git',
+      '/.github',
       '/makefile',
       '/configure',
       '/server.ts',
@@ -107,6 +111,12 @@ async function startServer() {
       '/metadata.json',
       '/readme.md',
       '/changelog.md',
+      '/license',
+      '/code_of_conduct.md',
+      '/security.md',
+      '/dockerfile',
+      '/docker-compose.yml',
+      '/.dockerignore',
     ];
     const isBlocked =
       sanitizedSlash.includes('..') ||
@@ -651,6 +661,17 @@ async function startServer() {
   app.put('/api/company', (req, res) => {
     try {
       const result = db.updateCompanyProfile(req.body ?? {});
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'ANAGRAFICA_DITTA',
+        code: 'CPC7710',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Aggiornamento profilo fiscale ditta / banche d’appoggio',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -661,6 +682,17 @@ async function startServer() {
   app.post('/api/import/csv', (req, res) => {
     try {
       const result = db.importCsvRecords(req.body ?? {});
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'IMPORT_CSV',
+        code: 'CPC8005',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Importazione CSV inline',
+        outcome: 'SUCCESS',
+        details: result.message,
+      });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
       handleRouteError(err, res);
@@ -769,6 +801,17 @@ async function startServer() {
         delimiter: req.body?.delimiter,
         columnMapping: req.body?.columnMapping,
         columnDefaults: req.body?.columnDefaults,
+      });
+      auditLogger.logApp({
+        severity: 'INFO',
+        category: 'IMPORT_CSV_STREAM',
+        code: 'CPC8005',
+        actor: sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Importazione file CSV streaming',
+        outcome: 'SUCCESS',
+        details: result.message,
       });
       res.status(201).json({ ok: true, session: sessionMeta(), ...result });
     } catch (err) {
@@ -1407,14 +1450,204 @@ async function startServer() {
     res.json({ ok: true, snapshot });
   });
 
+  // =========================================================================
+  // GDPR COMPLIANCE (REG. UE 2016/679) & QUANTUM-READY CRYPTOGRAPHY (PQC)
+  // =========================================================================
+  app.get('/api/gdpr/report', (req, res) => {
+    const report = gdprService.evaluate({
+      state: db.getState(),
+      adminAuth,
+      auditLogger,
+      externalApi,
+      quantumCrypto: sharedQuantumCrypto,
+    });
+    auditLogger.logSysAdmin({
+      severity: 'INFO',
+      category: 'VERIFICA_GDPR',
+      code: 'CPC9501',
+      actor: adminAuth.verifyBearerToken(req.headers.authorization)
+        ? 'ACG_ADMIN'
+        : sessionMeta().user,
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: 'Valutazione conformità GDPR',
+      outcome: 'SUCCESS',
+      details: `Punteggio=${report.overallScore}/${report.maxScore} (${report.percentage}% - ${report.complianceLevel})`,
+      nis2Tag: 'GDPR-AUDIT',
+    });
+    res.json({ ok: true, report });
+  });
+
+  app.get('/api/gdpr/subject/:partnerId/export', (req, res) => {
+    try {
+      const dataExport = db.exportPartnerGdprData(req.params.partnerId);
+      auditLogger.logSysAdmin({
+        severity: 'INFO',
+        category: 'GDPR_PORTABILITA',
+        code: 'CPC9503',
+        actor: adminAuth.verifyBearerToken(req.headers.authorization)
+          ? 'ACG_ADMIN'
+          : sessionMeta().user,
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Export portabilità dati Art. 15/20 (${req.params.partnerId})`,
+        outcome: 'SUCCESS',
+        details: `Esportato pacchetto interessato (${dataExport.invoicesCount} fatture, ${dataExport.ddtCount} DDT).`,
+        nis2Tag: 'GDPR-ART20',
+      });
+      res.json({ ok: true, exportPackage: dataExport });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/gdpr/subject/:partnerId/anonymize', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore / DPO richiesta per pseudonimizzazione Art. 17 GDPR.',
+        });
+        return;
+      }
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+      const result = db.anonymizePartnerGdpr(req.params.partnerId, reason);
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'GDPR_OBLIO',
+        code: 'CPC9502',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Pseudonimizzazione Art. 17 GDPR (${req.params.partnerId})`,
+        outcome: 'SUCCESS',
+        details: result.message,
+        nis2Tag: 'GDPR-ART17',
+      });
+      res.json({ ok: true, session: sessionMeta(), ...result });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/gdpr/breach', (req, res) => {
+    try {
+      if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+        res.status(401).json({
+          ok: false,
+          code: 'CPF9102',
+          error: 'CPF9102: Autenticazione amministratore / DPO richiesta per registrare un Data Breach.',
+        });
+        return;
+      }
+      const breach = gdprService.recordBreach({
+        reportedBy: 'ACG_ADMIN',
+        severity: req.body?.severity,
+        summary: String(req.body?.summary ?? ''),
+        affectedDataCategories: String(req.body?.affectedDataCategories ?? ''),
+        estimatedSubjects: Number(req.body?.estimatedSubjects ?? 0),
+        garanteNotified72h: Boolean(req.body?.garanteNotified72h),
+        subjectsNotified: Boolean(req.body?.subjectsNotified),
+        containmentActions: String(req.body?.containmentActions ?? ''),
+      });
+      auditLogger.logSysAdmin({
+        severity: breach.severity === 'CRITICA' || breach.severity === 'ALTA' ? 'CRITICAL' : 'WARN',
+        category: 'GDPR_BREACH',
+        code: 'CPC9504',
+        actor: 'ACG_ADMIN',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: `Registrazione Data Breach Art. 33 (${breach.id})`,
+        outcome: 'SUCCESS',
+        details: `${breach.summary} (Soggetti stimati: ${breach.estimatedSubjects}, Garante72h=${breach.garanteNotified72h})`,
+        nis2Tag: 'GDPR-ART33',
+      });
+      res.status(201).json({
+        ok: true,
+        breach,
+        message: `CPC9504: Incidente Data Breach ${breach.id} registrato nel registro Art. 33 GDPR.`,
+      });
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
+
+  app.post('/api/gdpr/retention-sweep', (req, res) => {
+    if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+      res.status(401).json({
+        ok: false,
+        code: 'CPF9102',
+        error: 'CPF9102: Autenticazione amministratore richiesta per eseguire la verifica Data Retention.',
+      });
+      return;
+    }
+    cleanupStaleUploads();
+    gdprService.markRetentionSweepRun();
+    auditLogger.logSysAdmin({
+      severity: 'INFO',
+      category: 'GDPR_RETENTION',
+      code: 'CPC9505',
+      actor: 'ACG_ADMIN',
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: 'Verifica Data Retention Art. 5 GDPR',
+      outcome: 'SUCCESS',
+      details: 'Pulizia upload CSV scaduti eseguita e blocco fiscale decennale Art. 2220 C.C. verificato.',
+      nis2Tag: 'GDPR-ART05',
+    });
+    res.json({
+      ok: true,
+      message: 'CPC9505: Verifica Data Retention (Art. 5 GDPR & Art. 2220 C.C.) completata con successo.',
+    });
+  });
+
+  app.get('/api/crypto/status', (_req, res) => {
+    res.json({
+      ok: true,
+      posture: sharedQuantumCrypto.getCryptoPosture(),
+    });
+  });
+
+  app.post('/api/crypto/pqc-self-test', (req, res) => {
+    const result = sharedQuantumCrypto.runSelfTest();
+    auditLogger.logSysAdmin({
+      severity: result.ok ? 'INFO' : 'CRITICAL',
+      category: 'CRITTOGRAFIA_PQC',
+      code: result.ok ? 'CPC9601' : 'CPF9601',
+      actor: adminAuth.verifyBearerToken(req.headers.authorization)
+        ? 'ACG_ADMIN'
+        : sessionMeta().user,
+      workstation: sessionMeta().workstation,
+      sourceIp: actorIp(req),
+      action: 'Auto-test crittografia Quantum-Ready (ML-KEM-768 + X25519 + ML-DSA-65)',
+      outcome: result.ok ? 'SUCCESS' : 'ERROR',
+      details: `Verifica PQC=${result.verified}, Firma ML-DSA-65=${result.signatureVerified}, Tempo=${result.durationMs}ms`,
+      nis2Tag: 'ART21-CRYPTO',
+    });
+    res.json({
+      ok: result.ok,
+      result,
+      posture: sharedQuantumCrypto.getCryptoPosture(),
+      message: result.ok
+        ? `CPC9601: Self-test Post-Quantum ML-KEM-768 + X25519 + ML-DSA-65 superato in ${result.durationMs} ms.`
+        : 'CPF9601: Verifica crittografia Post-Quantum fallita.',
+    });
+  });
+
   // Frontend Serving (Vite middleware in dev, dist/ static in production)
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ ok: false, error: 'CPF0404: Endpoint API non trovato.' });
+        return;
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

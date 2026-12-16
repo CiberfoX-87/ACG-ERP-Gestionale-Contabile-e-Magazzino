@@ -1,0 +1,58 @@
+name: Segnalazione Bug (Bug Report)
+description: Segnala un malfunzionamento nell'interfaccia Web, Server Node.js, Client PDL Rust o Server MariaDB.
+title: "[BUG]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie per aver segnalato un problema in **ACG ERP**. Compila i campi seguenti per aiutarci a riprodurlo rapidamente.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Componente interessato
+      options:
+        - Frontend Web (React / Terminale PDL)
+        - Server Node.js / Express (`server.ts`)
+        - Client PDL Nativo Rust (`client/`)
+        - Server Rust / MariaDB / GPG (`rust-server/`)
+        - Docker / CI / Release multipiattaforma
+        - Moduli NIS2 / GDPR / Crittografia PQC
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione / Tag Release
+      placeholder: "es. v2.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Sistema Operativo / Ambiente
+      options:
+        - Linux (x86_64 / ARM64)
+        - Windows (x64 / ARM64)
+        - macOS (Universal arm64/x86_64)
+        - Docker / Container
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrizione del bug e codice errore (es. CPFxxxx)
+      placeholder: Descrivi cosa è successo, il comportamento atteso e l'eventuale codice CPF/CPC mostrato sulla riga messaggi.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passaggi per riprodurre
+      value: |
+        1. Aprire schermata / comando `...`
+        2. Inserire i dati `...`
+        3. Premere tasto funzione `F...` o INVIO
+        4. Osservare l'errore
+    validations:
+      required: true

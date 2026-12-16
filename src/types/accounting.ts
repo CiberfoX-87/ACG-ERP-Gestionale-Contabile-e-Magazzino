@@ -470,3 +470,113 @@ export interface Nis2AssessmentReport {
   };
 }
 
+export type GdprLawfulBasis =
+  | 'OBBLIGO_LEGALE'
+  | 'ESECUZIONE_CONTRATTO'
+  | 'LEGITTIMO_INTERESSE'
+  | 'CONSENSO';
+
+export interface GdprProcessingRecord {
+  id: string;
+  activityName: string;
+  purpose: string;
+  dataCategories: string[];
+  dataSubjects: string;
+  lawfulBasis: GdprLawfulBasis;
+  legalReference: string;
+  retentionPeriod: string;
+  recipients: string;
+  technicalMeasures: string;
+}
+
+export interface GdprBreachRecord {
+  id: string;
+  detectedAt: string;
+  reportedBy: string;
+  severity: 'BASSA' | 'MEDIA' | 'ALTA' | 'CRITICA';
+  summary: string;
+  affectedDataCategories: string;
+  estimatedSubjects: number;
+  garanteNotified72h: boolean;
+  subjectsNotified: boolean;
+  containmentActions: string;
+  status: 'APERTO' | 'CONTENUTO' | 'CHIUSO';
+}
+
+export interface GdprControlItem {
+  id: string;
+  article: string;
+  domain: string;
+  title: string;
+  status: Nis2ControlStatus;
+  score: number;
+  maxScore: number;
+  evidence: string;
+  remediation?: string;
+}
+
+export interface GdprAssessmentReport {
+  assessedAt: string;
+  controllerName: string;
+  partitaIva: string;
+  overallScore: number;
+  maxScore: number;
+  percentage: number;
+  complianceLevel: 'CONFORME_GDPR' | 'ADEGUAMENTO_RICHIESTO' | 'CRITICO';
+  dpoContact: string;
+  activePartnersCount: number;
+  anonymizedPartnersCount: number;
+  processingActivities: GdprProcessingRecord[];
+  breaches: GdprBreachRecord[];
+  controls: GdprControlItem[];
+}
+
+export interface GdprDataSubjectExport {
+  exportedAt: string;
+  legalBasis: string;
+  controller: {
+    ragioneSociale: string;
+    partitaIva: string;
+  };
+  partner: BusinessPartner;
+  invoicesCount: number;
+  ddtCount: number;
+  scheduleItemsCount: number;
+  journalEntriesCount: number;
+  invoices: ElectronicInvoice[];
+  transportDocuments: TransportDocument[];
+  scheduleItems: ScheduleItem[];
+  journalEntries: JournalEntry[];
+}
+
+export interface CryptoPostureReport {
+  quantumReady: boolean;
+  securityLevel: string;
+  kemAlgorithm: string;
+  signatureAlgorithm: string;
+  symmetricCipher: string;
+  hashAlgorithm: string;
+  passwordKdf: string;
+  rustServerBlindIndex: string;
+  keySource: 'ENV_MASTER_KEY' | 'LOCAL_SEALED_VAULT';
+  keyFingerprint: string;
+  mlKemPublicFingerprint: string;
+  mlDsaPublicFingerprint: string;
+  vaultInitialized: boolean;
+  assessedAt: string;
+}
+
+export interface PqcSelfTestResult {
+  ok: boolean;
+  verified: boolean;
+  kemCiphertextBytes: number;
+  x25519EphemeralBytes: number;
+  sharedSecretBits: number;
+  signatureBytes: number;
+  signatureVerified: boolean;
+  vaultSealVerified: boolean;
+  durationMs: number;
+  testedAt: string;
+}
+
+

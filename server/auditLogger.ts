@@ -10,7 +10,7 @@ import type {
 
 const DEFAULT_LOG_FILE = path.resolve(process.cwd(), 'data', 'acg-audit-log.json');
 const MAX_RETAINED_ENTRIES = 1500;
-const GENESIS_HASH = '0'.repeat(64);
+const GENESIS_HASH = '0'.repeat(128);
 
 function sanitizeLogText(raw: string, maxLen = 400): string {
   const cleaned = String(raw ?? '')
@@ -53,7 +53,11 @@ export class AuditLogger {
     return k.length >= 16 ? k : null;
   }
 
-  private computeHash(prevHash: string, entry: Omit<AuditLogEntry, 'entryHash'>): string {
+  private computeHash(
+    prevHash: string,
+    entry: Omit<AuditLogEntry, 'entryHash'>,
+    algorithm: 'sha3-512' | 'sha256' = 'sha3-512'
+  ): string {
     const canonical = JSON.stringify({
       sequence: entry.sequence,
       timestamp: entry.timestamp,
@@ -72,9 +76,9 @@ export class AuditLogger {
     });
     const hmacKey = this.getHmacKey();
     if (hmacKey) {
-      return crypto.createHmac('sha256', hmacKey).update(canonical).digest('hex');
+      return crypto.createHmac(algorithm, hmacKey).update(canonical).digest('hex');
     }
-    return crypto.createHash('sha256').update(canonical).digest('hex');
+    return crypto.createHash(algorithm).update(canonical).digest('hex');
   }
 
   private loadFromDisk(): void {
@@ -92,7 +96,7 @@ export class AuditLogger {
       if (parsed && Array.isArray(parsed.entries)) {
         this.entries = parsed.entries;
         this.anchorHash =
-          typeof parsed.anchorHash === 'string' && /^[0-9a-f]{64}$/i.test(parsed.anchorHash)
+          typeof parsed.anchorHash === 'string' && /^([0-9a-f]{64}|[0-9a-f]{128})$/i.test(parsed.anchorHash)
             ? parsed.anchorHash
             : GENESIS_HASH;
         const maxSeq = this.entries.reduce((m, e) => Math.max(m, e.sequence), 0);
@@ -227,7 +231,8 @@ export class AuditLogger {
         };
       }
       const { entryHash, ...rest } = entry;
-      const recomputed = this.computeHash(expectedPrev, rest);
+      const algo: 'sha3-512' | 'sha256' = entryHash.length === 64 ? 'sha256' : 'sha3-512';
+      const recomputed = this.computeHash(expectedPrev, rest, algo);
       if (recomputed !== entryHash) {
         return {
           valid: false,

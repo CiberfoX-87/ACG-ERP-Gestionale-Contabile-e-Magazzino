@@ -11,6 +11,7 @@ import type {
   DocumentTipo,
   ElectronicInvoice,
   ExternalSyncResult,
+  GdprDataSubjectExport,
   InvoiceLine,
   JournalCausal,
   JournalEntry,
@@ -26,6 +27,7 @@ import type {
   VatRate,
   WarehouseItem,
 } from '../src/types/accounting.ts';
+import { hashSha3_512 } from './quantumCrypto.ts';
 import { INITIAL_ACCOUNTING_STATE, REFERENCE_TODAY } from '../src/data/seedData.ts';
 import { AUTO_PARTS_SCENARIO_STATE } from '../src/data/autoPartsScenario.ts';
 import {
@@ -1872,6 +1874,99 @@ export class ErpDatabase {
       state: this.state,
       syncResult,
       message: `CPC8320: Sincronizzazione REST API completata — ${updatedCount} aggiornati, ${createdCount} creati, ${skippedCount} saltati.`,
+    };
+  }
+
+  public exportPartnerGdprData(partnerId: string): GdprDataSubjectExport {
+    const partner = this.state.partners.find((p) => p.id === partnerId);
+    if (!partner) {
+      throw new ErpServerError('CPF9501', 'Soggetto interessato (partner) non trovato.', 404);
+    }
+    const invoices = this.state.invoices.filter((i) => i.partnerId === partnerId);
+    const transportDocuments = this.state.transportDocuments.filter((d) => d.partnerId === partnerId);
+    const scheduleItems = this.state.scheduleItems.filter((s) => s.partnerId === partnerId);
+    const journalEntries = this.state.journalEntries.filter((j) => j.partnerId === partnerId);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      legalBasis: 'Art. 15 (Diritto di accesso) & Art. 20 (Portabilità dei dati) Reg. UE 2016/679',
+      controller: {
+        ragioneSociale: this.state.company.ragioneSociale,
+        partitaIva: this.state.company.partitaIva,
+      },
+      partner,
+      invoicesCount: invoices.length,
+      ddtCount: transportDocuments.length,
+      scheduleItemsCount: scheduleItems.length,
+      journalEntriesCount: journalEntries.length,
+      invoices,
+      transportDocuments,
+      scheduleItems,
+      journalEntries,
+    };
+  }
+
+  /**
+   * Art. 17 GDPR (Diritto all'oblio / Pseudonimizzazione) bilanciato con l'Art. 17(3)(b)
+   * e l'Art. 2220 C.C. (conservazione decennale scritture contabili e totali IVA).
+   */
+  public anonymizePartnerGdpr(
+    partnerId: string,
+    reason?: string
+  ): { state: AccountingState; pseudonym: string; message: string } {
+    const partner = this.state.partners.find((p) => p.id === partnerId);
+    if (!partner) {
+      throw new ErpServerError('CPF9501', 'Soggetto interessato non trovato per anonimizzazione.', 404);
+    }
+
+    const digest = hashSha3_512(`${partner.id}:${partner.partitaIva}`).slice(0, 8).toUpperCase();
+    const pseudonym = `SOGGETTO ANONIMIZZATO GDPR-${digest}`;
+    const noteSuffix = reason?.trim() ? ` (${reason.trim().slice(0, 80)})` : '';
+
+    this.state = {
+      ...this.state,
+      partners: this.state.partners.map((p) =>
+        p.id === partnerId
+          ? {
+              ...p,
+              ragioneSociale: pseudonym,
+              codiceFiscale: `ANON-${digest}`,
+              pec: '',
+              indirizzo: '[DATI PERSONALI RIMOSSI ART. 17 GDPR]',
+              cap: '00000',
+              citta: 'ANONIMIZZATO',
+              provincia: 'ND',
+              iban: '',
+              email: '',
+              telefono: '',
+              note: `Pseudonimizzato Art. 17 GDPR il ${new Date().toISOString().slice(0, 10)}${noteSuffix} — Conservazione fiscale Art. 2220 C.C.`,
+            }
+          : p
+      ),
+      transportDocuments: this.state.transportDocuments.map((d) =>
+        d.partnerId === partnerId
+          ? {
+              ...d,
+              destinationAddress: '[INDIRIZZO RIMOSSO ART. 17 GDPR]',
+              notes: 'Dati contatto oscurati ai sensi Art. 17 GDPR',
+            }
+          : d
+      ),
+      scheduleItems: this.state.scheduleItems.map((s) =>
+        s.partnerId === partnerId
+          ? {
+              ...s,
+              note: s.note ? `Partita contabile (${pseudonym})` : s.note,
+            }
+          : s
+      ),
+    };
+    this.persist(this.state);
+
+    return {
+      state: this.state,
+      pseudonym,
+      message: `CPC9502: Dati personali del soggetto "${partner.ragioneSociale}" pseudonimizzati in "${pseudonym}" nel rispetto Art. 17 GDPR e Art. 2220 C.C.`,
     };
   }
 }

@@ -183,6 +183,7 @@ pub struct App {
     pub status_message: String,
     pub is_error: bool,
     pub selected_row: usize,
+    pub show_help: bool,
     pub should_quit: bool,
     pub signon_form: SignOnForm,
     pub journal_form: JournalForm,
@@ -216,6 +217,7 @@ impl App {
                 status_message: "CPC1001: Confermare i parametri PDL e premere INVIO / F10 per connettersi.".into(),
                 is_error: false,
                 selected_row: 0,
+                show_help: false,
                 should_quit: false,
                 signon_form,
                 journal_form: JournalForm::default(),
@@ -235,6 +237,7 @@ impl App {
                 status_message: resp.message,
                 is_error: false,
                 selected_row: 0,
+                show_help: false,
                 should_quit: false,
                 signon_form,
                 journal_form: JournalForm::default(),
@@ -251,6 +254,7 @@ impl App {
                 status_message: err,
                 is_error: true,
                 selected_row: 0,
+                show_help: false,
                 should_quit: false,
                 signon_form,
                 journal_form: JournalForm::default(),
@@ -309,7 +313,23 @@ impl App {
     }
 
     pub fn handle_key(&mut self, key: KeyEvent) {
+        if self.show_help {
+            match key.code {
+                KeyCode::F(1) | KeyCode::F(12) | KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => {
+                    self.show_help = false;
+                }
+                _ => {}
+            }
+            return;
+        }
+
         match key.code {
+            KeyCode::F(1) => {
+                self.show_help = true;
+            }
+            KeyCode::F(2) if self.screen != ScreenId::SignOn => {
+                self.navigate(ScreenId::PrimaNota);
+            }
             KeyCode::F(3) => {
                 if self.screen == ScreenId::SignOn {
                     self.should_quit = true;
@@ -320,25 +340,19 @@ impl App {
                     self.is_error = false;
                 }
             }
-            KeyCode::F(4) if self.screen == ScreenId::SignOn => {
-                self.test_pdl_connection();
-            }
-            KeyCode::F(8) if self.screen == ScreenId::SignOn => {
-                self.save_pdl_profile();
-            }
-            KeyCode::F(9) if self.screen == ScreenId::Menu => {
-                self.signon_form = SignOnForm::from_config(self.client.config());
-                self.navigate(ScreenId::SignOn);
-            }
-            KeyCode::F(12) | KeyCode::Esc => {
-                self.go_back();
+            KeyCode::F(4) => {
+                if self.screen == ScreenId::SignOn {
+                    self.test_pdl_connection();
+                } else {
+                    self.navigate(ScreenId::PianoConti);
+                }
             }
             KeyCode::F(5) if self.screen != ScreenId::SignOn => match self.client.fetch_state() {
                 Ok(resp) => self.apply_response(resp),
                 Err(e) => self.set_error(e),
             },
             KeyCode::F(6) => match self.screen {
-                ScreenId::PrimaNota => {
+                ScreenId::Menu | ScreenId::PrimaNota => {
                     self.journal_form = JournalForm::default();
                     self.navigate(ScreenId::NuovaScrittura);
                 }
@@ -352,14 +366,34 @@ impl App {
                 }
                 _ => {}
             },
+            KeyCode::F(7) if self.screen != ScreenId::SignOn => {
+                self.navigate(ScreenId::Magazzino);
+            }
+            KeyCode::F(8) => {
+                if self.screen == ScreenId::SignOn {
+                    self.save_pdl_profile();
+                } else {
+                    self.navigate(ScreenId::FornitoriClienti);
+                }
+            }
+            KeyCode::F(9) if self.screen != ScreenId::SignOn => {
+                self.signon_form = SignOnForm::from_config(self.client.config());
+                self.navigate(ScreenId::SignOn);
+            }
             KeyCode::F(10) => match self.screen {
                 ScreenId::SignOn => self.connect_from_signon(),
                 ScreenId::NuovaScrittura => self.submit_journal_form(),
                 ScreenId::MovimentoMagazzino => self.submit_movement_form(),
                 ScreenId::NuovoPartner => self.submit_partner_form(),
                 ScreenId::Scadenzario => self.settle_selected_schedule(),
-                _ => {}
+                _ => self.navigate(ScreenId::Scadenzario),
             },
+            KeyCode::F(11) if self.screen != ScreenId::SignOn => {
+                self.navigate(ScreenId::BilancioIva);
+            }
+            KeyCode::F(12) | KeyCode::Esc => {
+                self.go_back();
+            }
             KeyCode::Up => {
                 if self.screen == ScreenId::SignOn {
                     if self.signon_form.active_field > 0 {

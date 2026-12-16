@@ -1,0 +1,32 @@
+name: Richiesta Funzionalità (Feature Request)
+description: Proponi una nuova funzionalità contabile, logistica, normativa (SDI/NIS2/GDPR) o crittografica.
+title: "[FEAT]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area funzionale
+      options:
+        - Contabilità Generale / Prima Nota / Bilancio CEE
+        - Fatturazione Elettronica SDI / Reverse Charge / PDF
+        - Magazzino / Barcode / Import CSV
+        - Client Nativo PDL / Tasti Funzione (F1-F12)
+        - Integrazioni REST API / Email SMTP & OAuth2
+        - Sicurezza / NIS2 / GDPR / Crittografia Quantum-Ready
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Esigenza aziendale o normativa
+      placeholder: Descrivi il contesto operativo (es. flusso officina/ricambi, adempimento fiscale o requisito tecnico).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Soluzione proposta
+      placeholder: Descrivi i campi, i comandi terminale o gli endpoint API suggeriti.
+    validations:
+      required: true

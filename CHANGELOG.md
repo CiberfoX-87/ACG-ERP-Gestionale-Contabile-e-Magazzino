@@ -4,6 +4,45 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
 
 ---
 
+## [2.0.0] - 2026-12-16
+
+### Aggiunto
+- **Crittografia Quantum-Ready (NIST FIPS 203 / FIPS 204)**:
+  - Introdotto modulo `server/quantumCrypto.ts` (`@noble/post-quantum`) con scambio chiavi ibrido **ML-KEM-768 + X25519** + cifratura autenticata **AES-256-GCM** e firme digitali post-quantistiche **ML-DSA-65**.
+  - Vault locale `data/acg-pqc-vault.json` (permessi `0600`) con supporto a `CRYPTO_MASTER_KEY` esterna ed endpoint live `/api/crypto/status` e `/api/crypto/pqc-self-test`.
+  - Migrazione hashing a **SHA3-512 / HMAC-SHA3-512** (margine di sicurezza post-quantistico 256-bit) su catena di audit, token sessione amministratore e API key esterne.
+  - Rafforzamento derivazione password `scrypt` (`N=32768, r=8, p=1`) con retrocompatibilità sugli hash di configurazione esistenti.
+  - Aggiornamento server Rust/MariaDB (`rust-server/`): blind index `HMAC-SHA512` (`migrations/002_quantum_ready_sha512.sql` con colonne `CHAR(128)`) e OpenPGP `--cipher-algo AES256 --digest-algo SHA512`.
+- **Conformità GDPR (Reg. UE 2016/679) — Modulo `server/gdprCompliance.ts`**:
+  - Registro dei Trattamenti ex **Art. 30** e valutazione automatica a punteggio su 8 controlli tecnici e organizzativi.
+  - Esercizio diritti interessato: pacchetto esportazione portabilità JSON (**Art. 15 / 20**) e pseudonimizzazione deterministica SHA3-512 (**Art. 17**) con salvaguardia dell'integrità contabile decennale ex **Art. 2220 C.C.**
+  - Registro Data Breach (**Art. 33 / 34**) con tracciamento notifica Garante entro 72h e verifiche periodiche di Data Retention (**Art. 5**).
+- **Conformità Direttiva NIS2 (UE 2022/2555 & D.Lgs. 138/2024) — Modulo `server/nis2Compliance.ts`**:
+  - Valutazione continua dei controlli tecnici Art. 21 (controllo accessi, log tamper-evident, backup/BCP, crittografia PQC, supply chain REST) e prontezza allerta CSIRT Art. 23 (24h/72h).
+- **Doppio Registro Log Applicativo & Amministratori di Sistema (`server/auditLogger.ts` — opzione `13` / `F2`)**:
+  - Stream separati `APP` e `SYS_ADMIN` concatenati crittograficamente (`SHA3-512`), filtri per severità/testo, verifica integrità catena ed export JSON.
+- **Comunicazioni Email SMTP & OAuth2 (`server/mailService.ts` — opzione `14` / `F4`)**:
+  - Supporto `SMTP` (Plain, STARTTLS `587`, SSL/PEC `465`) e `XOAUTH2` (**Microsoft 365**, **Google Workspace**, Custom) con segreti cifrati a riposo (`PQC1:` AES-256-GCM) e test handshake.
+- **Integrazione REST API Esterna Prezzi & SKU (`server/externalApi.ts` — opzione `15` / `F7`)**:
+  - Endpoint inbound autenticati via chiavi con scope granulari (`items:read`, `prices:write`, `items:write`), connettori outbound pull con protezione anti-SSRF e sincronizzazione feed JSON.
+- **Simulazione Azienda Autoricambi Italia (`src/data/autoPartsScenario.ts` — opzione `16` / `F9`)**:
+  - Scenario completo *Autoricambi Italia & Logistica Ricambi S.r.l.* con codici OEM, produttore aftermarket e compatibilità veicoli in magazzino, workflow guidato REST + Barcode + DDT/SDI + Mail.
+- **Supporto Completo Tasti Funzione `F1`–`F12`**:
+  - Mappa completa e guida contestuale `F1` implementate sia nel terminale Web React sia nel client PDL nativo Rust (`client/src/app.rs`, `client/src/ui.rs`).
+- **Docker Packaging per Server Node.js**:
+  - Aggiunti `Dockerfile` multi-stage hardened (`node:22-alpine`, esecuzione con utente non-root `acg`, `HEALTHCHECK`, bundle `esbuild`), `.dockerignore`, `docker-compose.yml` e target `Makefile` (`docker-build`, `docker-up`, `docker-down`).
+- **Release Multipiattaforma GitHub & Governance Open Source**:
+  - Workflow GitHub Actions `.github/workflows/ci.yml` e `.github/workflows/release.yml` (Linux `x86_64` & `aarch64`, Windows `x64` & `ARM64`, macOS Universal `arm64+x86_64`, bundle Node.js/Web, immagine Docker GHCR e `SHA256SUMS`/`SHA512SUMS` estratti dal changelog), più script locale `scripts/build-release.sh`.
+  - Licenza Open Source **Apache License 2.0** (`/LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1), `SECURITY.md`, Issue Templates (`.github/ISSUE_TEMPLATE/`) e Pull Request Template.
+
+### Sicurezza
+- **Cifratura at-rest segreti Mail & Connettori REST**: password SMTP, `clientSecret`, `refreshToken` OAuth2 e `apiKey` dei connettori REST vengono cifrati con chiave derivata ibrida `ML-KEM-768 + X25519 + AES-256-GCM` e mai restituiti alle API pubbliche.
+- **Hardening Anti-SSRF esteso**: blocco di host `localhost`, `.local`, `.internal`, IP privati/link-local (`169.254.169.254`, `10.x`, `172.16-31.x`, `192.168.x`, `::1`, `fc00::/7`) al salvataggio dei connettori REST ed endpoint token OAuth2, oltre al rifiuto dei redirect `3xx` in fase di fetch.
+- **Estensione blocklist file interni su `server.ts`**: bloccato accesso HTTP diretto a `/Dockerfile`, `/docker-compose.yml`, `/.dockerignore`, `/LICENSE`, `/SECURITY.md`, `/CODE_OF_CONDUCT.md`, `/scripts` e `/.github` (HTTP `403` tracciato su `SYS_ADMIN`).
+- **Hardening Container & Healthcheck**: aggiunti `cap_drop: [ALL]`, `no-new-privileges:true` e `HEALTHCHECK` sia su `docker-compose.yml` Node.js sia su `rust-server/deploy/`.
+
+---
+
 ## [1.7.0] - 2026-12-15
 
 ### Aggiunto

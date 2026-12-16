@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-server
+.git
+.github
+.aistudio
+.env
+.env.local
+data/*.json
+data/csv-uploads/*
+config/admin.config.json
+rust-server/target
+client/target
+client/windows/bin
+*.log
+*.tar.gz
+*.zip

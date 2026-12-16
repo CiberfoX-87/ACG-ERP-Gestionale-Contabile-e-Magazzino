@@ -9,6 +9,7 @@ import type {
   PriceSkuUpdatePayload,
 } from '../src/types/accounting.ts';
 import { ErpServerError } from './database.ts';
+import { sharedQuantumCrypto } from './quantumCrypto.ts';
 
 const EXTERNAL_API_FILE = path.resolve(process.cwd(), 'data', 'acg-external-api.json');
 
@@ -107,8 +108,8 @@ export async function assertSafeExternalRestUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
-function hashKey(rawKey: string): string {
-  return crypto.createHash('sha256').update(rawKey, 'utf8').digest('hex');
+function hashKey(rawKey: string, alg: 'sha3-512' | 'sha256' = 'sha3-512'): string {
+  return crypto.createHash(alg).update(rawKey, 'utf8').digest('hex');
 }
 
 export class ExternalApiService {
@@ -204,10 +205,13 @@ export class ExternalApiService {
     requiredScope: 'items:read' | 'items:write' | 'prices:write'
   ): ExternalApiKeySummary | null {
     if (!rawKey || !rawKey.trim()) return null;
-    const candidateHash = Buffer.from(hashKey(rawKey.trim()), 'hex');
+    const cleanKey = rawKey.trim();
+    const candidateSha3 = Buffer.from(hashKey(cleanKey, 'sha3-512'), 'hex');
+    const candidateSha256 = Buffer.from(hashKey(cleanKey, 'sha256'), 'hex');
     for (const key of this.store.keys) {
       if (!key.active) continue;
       const storedHash = Buffer.from(key.keyHash, 'hex');
+      const candidateHash = storedHash.length === 32 ? candidateSha256 : candidateSha3;
       if (
         candidateHash.length === storedHash.length &&
         crypto.timingSafeEqual(candidateHash, storedHash)
@@ -256,9 +260,25 @@ export class ExternalApiService {
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
       throw new ErpServerError('CPF8301', 'Usare un URL http:// o https:// valido.');
     }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      (net.isIP(host) && isPrivateIp(host))
+    ) {
+      throw new ErpServerError(
+        'CPF8302',
+        'Indirizzi locali o privati bloccati su connettore REST (protezione anti-SSRF).'
+      );
+    }
 
     const existing = payload.id
       ? this.store.connectors.find((c) => c.id === payload.id)
+      : undefined;
+
+    const existingUnsealedKey = existing?.apiKey
+      ? sharedQuantumCrypto.unsealSecret(existing.apiKey, 'external:connectorKey')
       : undefined;
 
     const record: StoredConnector = {
@@ -267,8 +287,12 @@ export class ExternalApiService {
       endpointUrl,
       method: payload.method === 'POST' ? 'POST' : 'GET',
       authHeaderName: (payload.authHeaderName || 'X-API-Key').replace(/[^A-Za-z0-9-]/g, '').slice(0, 48) || 'X-API-Key',
-      apiKey: payload.apiKey?.trim() ? payload.apiKey.trim() : existing?.apiKey,
-      hasApiKey: Boolean(payload.apiKey?.trim() || existing?.apiKey),
+      apiKey: payload.apiKey?.trim()
+        ? sharedQuantumCrypto.sealSecret(payload.apiKey.trim(), 'external:connectorKey')
+        : existingUnsealedKey
+        ? sharedQuantumCrypto.sealSecret(existingUnsealedKey, 'external:connectorKey')
+        : undefined,
+      hasApiKey: Boolean(payload.apiKey?.trim() || existingUnsealedKey),
       skuField: (payload.skuField || 'sku').trim().slice(0, 48),
       priceField: (payload.priceField || 'sellingPrice').trim().slice(0, 48),
       costField: payload.costField?.trim().slice(0, 48) || 'averageCost',
@@ -300,8 +324,9 @@ export class ExternalApiService {
     }
     const safeUrl = await assertSafeExternalRestUrl(conn.endpointUrl);
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (conn.apiKey && conn.authHeaderName) {
-      headers[conn.authHeaderName] = conn.apiKey;
+    const clearApiKey = sharedQuantumCrypto.unsealSecret(conn.apiKey, 'external:connectorKey');
+    if (clearApiKey && conn.authHeaderName) {
+      headers[conn.authHeaderName] = clearApiKey;
     }
 
     const controller = new AbortController();
@@ -313,6 +338,13 @@ export class ExternalApiService {
         redirect: 'manual',
         signal: controller.signal,
       });
+      if (resp.status >= 300 && resp.status < 400) {
+        throw new ErpServerError(
+          'CPF8302',
+          `Redirect HTTP ${resp.status} bloccato su "${conn.name}" (protezione anti-SSRF).`,
+          502
+        );
+      }
       if (!resp.ok) {
         throw new ErpServerError(
           'CPF8309',

@@ -9,6 +9,7 @@ import type {
   MailDispatchRecord,
 } from '../src/types/accounting.ts';
 import { ErpServerError } from './database.ts';
+import { sharedQuantumCrypto } from './quantumCrypto.ts';
 
 const MAIL_CONFIG_FILE = path.resolve(process.cwd(), 'data', 'acg-mail.json');
 const MAX_DISPATCH_HISTORY = 100;
@@ -171,15 +172,28 @@ export class MailService {
   }
 
   private effectiveSmtpPassword(): string {
-    return (process.env.MAIL_SMTP_PASS ?? '').trim() || this.cfg.smtpPassword || '';
+    return (
+      (process.env.MAIL_SMTP_PASS ?? '').trim() ||
+      sharedQuantumCrypto.unsealSecret(this.cfg.smtpPassword, 'mail:smtpPassword')
+    );
   }
 
   private effectiveOauthClientSecret(): string {
-    return (process.env.MAIL_OAUTH_CLIENT_SECRET ?? '').trim() || this.cfg.oauthClientSecret || '';
+    return (
+      (process.env.MAIL_OAUTH_CLIENT_SECRET ?? '').trim() ||
+      sharedQuantumCrypto.unsealSecret(this.cfg.oauthClientSecret, 'mail:oauthClientSecret')
+    );
   }
 
   private effectiveOauthRefreshToken(): string {
-    return (process.env.MAIL_OAUTH_REFRESH_TOKEN ?? '').trim() || this.cfg.oauthRefreshToken || '';
+    return (
+      (process.env.MAIL_OAUTH_REFRESH_TOKEN ?? '').trim() ||
+      sharedQuantumCrypto.unsealSecret(this.cfg.oauthRefreshToken, 'mail:oauthRefreshToken')
+    );
+  }
+
+  private effectiveOauthAccessToken(): string {
+    return sharedQuantumCrypto.unsealSecret(this.cfg.oauthAccessToken, 'mail:oauthAccessToken');
   }
 
   public getPublicConfig(): MailConfigPublic {
@@ -202,7 +216,7 @@ export class MailService {
       oauthScope: this.cfg.oauthScope,
       hasOauthClientSecret: this.effectiveOauthClientSecret().length > 0,
       hasOauthRefreshToken: this.effectiveOauthRefreshToken().length > 0,
-      hasOauthAccessToken: Boolean(this.cfg.oauthAccessToken?.trim()),
+      hasOauthAccessToken: this.effectiveOauthAccessToken().length > 0,
       updatedAt: this.cfg.updatedAt,
       lastTestAt: this.cfg.lastTestAt,
       lastTestStatus: this.cfg.lastTestStatus,
@@ -271,6 +285,24 @@ export class MailService {
       const tenant = sanitizeSingleLine(patch.oauthTenantId ?? this.cfg.oauthTenantId ?? 'common', 64) || 'common';
       oauthTokenUrl = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`;
     }
+    if (authMode.startsWith('OAUTH2_') && oauthTokenUrl) {
+      try {
+        const u = new URL(oauthTokenUrl);
+        const h = u.hostname.toLowerCase();
+        if (
+          u.protocol !== 'https:' ||
+          h === 'localhost' ||
+          h.endsWith('.local') ||
+          h.endsWith('.internal') ||
+          (net.isIP(h) && isPrivateOrLoopbackIp(h))
+        ) {
+          throw new ErpServerError('CPF8203', 'Endpoint OAuth2 deve usare HTTPS verso host pubblico valido.');
+        }
+      } catch (err) {
+        if (err instanceof ErpServerError) throw err;
+        throw new ErpServerError('CPF8202', 'URL endpoint OAuth2 non valido.');
+      }
+    }
 
     const next: StoredMailConfig = {
       ...this.cfg,
@@ -301,8 +333,13 @@ export class MailService {
       smtpPassword: patch.clearSmtpPassword
         ? undefined
         : patch.smtpPassword && patch.smtpPassword.trim().length > 0
-        ? patch.smtpPassword
-        : this.cfg.smtpPassword,
+        ? sharedQuantumCrypto.sealSecret(patch.smtpPassword, 'mail:smtpPassword')
+        : this.cfg.smtpPassword
+        ? sharedQuantumCrypto.sealSecret(
+            sharedQuantumCrypto.unsealSecret(this.cfg.smtpPassword, 'mail:smtpPassword'),
+            'mail:smtpPassword'
+          )
+        : undefined,
       oauthClientId: sanitizeSingleLine(patch.oauthClientId ?? this.cfg.oauthClientId, 180),
       oauthTenantId: sanitizeSingleLine(patch.oauthTenantId ?? this.cfg.oauthTenantId ?? 'common', 64),
       oauthTokenUrl: oauthTokenUrl ? sanitizeSingleLine(oauthTokenUrl, 240) : undefined,
@@ -310,18 +347,33 @@ export class MailService {
       oauthClientSecret: patch.clearOauthSecrets
         ? undefined
         : patch.oauthClientSecret && patch.oauthClientSecret.trim().length > 0
-        ? patch.oauthClientSecret.trim()
-        : this.cfg.oauthClientSecret,
+        ? sharedQuantumCrypto.sealSecret(patch.oauthClientSecret.trim(), 'mail:oauthClientSecret')
+        : this.cfg.oauthClientSecret
+        ? sharedQuantumCrypto.sealSecret(
+            sharedQuantumCrypto.unsealSecret(this.cfg.oauthClientSecret, 'mail:oauthClientSecret'),
+            'mail:oauthClientSecret'
+          )
+        : undefined,
       oauthRefreshToken: patch.clearOauthSecrets
         ? undefined
         : patch.oauthRefreshToken && patch.oauthRefreshToken.trim().length > 0
-        ? patch.oauthRefreshToken.trim()
-        : this.cfg.oauthRefreshToken,
+        ? sharedQuantumCrypto.sealSecret(patch.oauthRefreshToken.trim(), 'mail:oauthRefreshToken')
+        : this.cfg.oauthRefreshToken
+        ? sharedQuantumCrypto.sealSecret(
+            sharedQuantumCrypto.unsealSecret(this.cfg.oauthRefreshToken, 'mail:oauthRefreshToken'),
+            'mail:oauthRefreshToken'
+          )
+        : undefined,
       oauthAccessToken: patch.clearOauthSecrets
         ? undefined
         : patch.oauthAccessToken && patch.oauthAccessToken.trim().length > 0
-        ? patch.oauthAccessToken.trim()
-        : this.cfg.oauthAccessToken,
+        ? sharedQuantumCrypto.sealSecret(patch.oauthAccessToken.trim(), 'mail:oauthAccessToken')
+        : this.cfg.oauthAccessToken
+        ? sharedQuantumCrypto.sealSecret(
+            sharedQuantumCrypto.unsealSecret(this.cfg.oauthAccessToken, 'mail:oauthAccessToken'),
+            'mail:oauthAccessToken'
+          )
+        : undefined,
       updatedAt: new Date().toISOString(),
     };
 
@@ -331,8 +383,9 @@ export class MailService {
   }
 
   private async resolveOAuthAccessToken(): Promise<string | undefined> {
-    if (this.cfg.oauthAccessToken?.trim()) {
-      return this.cfg.oauthAccessToken.trim();
+    const directToken = this.effectiveOauthAccessToken();
+    if (directToken.trim()) {
+      return directToken.trim();
     }
     const clientSecret = this.effectiveOauthClientSecret();
     const refreshToken = this.effectiveOauthRefreshToken();

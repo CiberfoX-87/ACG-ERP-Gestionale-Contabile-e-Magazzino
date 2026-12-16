@@ -39,6 +39,10 @@ services:
       RUST_LOG: "acg_server=info,tower_http=info"
     ports:
       - "8443:8443"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ../gnupg-vault:/var/lib/acg-server/gnupg
 

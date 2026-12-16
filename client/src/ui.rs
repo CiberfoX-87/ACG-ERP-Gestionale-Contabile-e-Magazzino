@@ -99,6 +99,11 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
+    if app.show_help {
+        render_help_overlay(frame, inner);
+        return;
+    }
+
     if app.screen == ScreenId::SignOn {
         render_signon(frame, inner, app);
         return;
@@ -122,6 +127,37 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App) {
         ScreenId::NuovoPartner => render_nuovo_partner(frame, inner, app),
         ScreenId::Scadenzario => render_scadenzario(frame, inner, app, state),
     }
+}
+
+fn render_help_overlay(frame: &mut Frame, area: Rect) {
+    let lines = vec![
+        Line::from(""),
+        Line::from(Span::styled(
+            "   F1=AIUTO — MAPPA COMPLETA TASTI FUNZIONE PDL (F1–F12)",
+            Style::default()
+                .fg(PHOSPHOR_CYAN)
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(""),
+        menu_item("F1", "Apri/Chiudi questa guida tasti funzione", "[HELP]"),
+        menu_item("F2", "Gestione Prima Nota e Partita Doppia", "[WRKPNT]"),
+        menu_item("F3", "Menu Principale (o Esci da Sign-On)", "[GO MAIN]"),
+        menu_item("F4", "Piano dei Conti (Test connessione su Sign-On)", "[DSPPDC]"),
+        menu_item("F5", "Aggiorna / Sincronizza archivi dal server", "[REFRESH]"),
+        menu_item("F6", "Nuovo inserimento contestuale (Scrittura/Mov/Partner)", "[ADD]"),
+        menu_item("F7", "Gestione Magazzino e Giacenze OIC 13", "[WRKMAG]"),
+        menu_item("F8", "Anagrafica Fornitori/Clienti (Salva Profilo su Sign-On)", "[WRKFOR]"),
+        menu_item("F9", "Schermata Connessione PDL / Sign-On", "[SIGNON]"),
+        menu_item("F10", "Conferma/Salva modulo attivo oppure Scadenzario", "[SUBMIT]"),
+        menu_item("F11", "Bilancio CEE Art. 2424/2425 e Liquidazione IVA", "[DSPBIL]"),
+        menu_item("F12", "Indietro / Annulla (oppure ESC)", "[BACK]"),
+        Line::from(""),
+        Line::from(Span::styled(
+            "   Premere F1, F12, INVIO o ESC per chiudere la guida.",
+            Style::default().fg(PHOSPHOR_AMBER),
+        )),
+    ];
+    frame.render_widget(Paragraph::new(lines), area);
 }
 
 fn render_signon(frame: &mut Frame, area: Rect, app: &App) {
@@ -831,21 +867,21 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
 
     let fkeys_text = match app.screen {
         ScreenId::SignOn => {
-            " F3=Esci   F4=Test Connessione   F8=Salva Profilo PDL   F10/INVIO=Connetti"
+            " F1=Aiuto  F3=Esci  F4=Test Conn.  F8=Salva PDL  F10/INVIO=Connetti"
         }
         ScreenId::Menu => {
-            " F5=Aggiorna Server   F9=Connessione PDL   (SIGNOFF=Disconnetti, QUIT=Esci)"
+            " F1=Aiuto  F2=Prima Nota  F4=Conti  F5=Aggiorna  F6=Nuova  F7=Mag.  F8=Partner  F9=PDL  F11=Bilancio"
         }
         ScreenId::PrimaNota | ScreenId::Magazzino | ScreenId::FornitoriClienti => {
-            " F3=Menu   F5=Aggiorna Server   F6=Nuovo   F12=Indietro"
+            " F1=Aiuto  F3=Menu  F5=Aggiorna  F6=Nuovo  F10=Scadenzario  F11=Bilancio  F12=Indietro"
         }
         ScreenId::NuovaScrittura | ScreenId::MovimentoMagazzino | ScreenId::NuovoPartner => {
-            " F3=Menu   TAB=Campo   F10=Salva su Server   F12=Annulla"
+            " F1=Aiuto  F3=Menu  TAB=Campo  F10=Salva su Server  F12=Annulla"
         }
         ScreenId::Scadenzario => {
-            " F3=Menu   F5=Aggiorna   INVIO/F10=4=Salda Partita   F12=Indietro"
+            " F1=Aiuto  F3=Menu  F5=Aggiorna  INVIO/F10=4=Salda Partita  F12=Indietro"
         }
-        _ => " F3=Menu   F5=Aggiorna Server   F12=Indietro",
+        _ => " F1=Aiuto  F2=Prima Nota  F3=Menu  F5=Aggiorna  F7=Magazzino  F11=Bilancio  F12=Indietro",
     };
 
     let fkeys_line = Line::from(Span::styled(fkeys_text, Style::default().fg(PHOSPHOR_CYAN)));

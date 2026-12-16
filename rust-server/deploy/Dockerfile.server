@@ -9,7 +9,7 @@ RUN cargo build --release --bin acg-server
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates gnupg2 \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg2 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -s /usr/sbin/nologin acg \
     && mkdir -p /var/lib/acg-server/gnupg \
@@ -20,4 +20,6 @@ COPY --from=builder /usr/src/acg-server/target/release/acg-server /usr/local/bin
 
 USER acg
 EXPOSE 8443
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8443/api/health || exit 1
 ENTRYPOINT ["/usr/local/bin/acg-server"]

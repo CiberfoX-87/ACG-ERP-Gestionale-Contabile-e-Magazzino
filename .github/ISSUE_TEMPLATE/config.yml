@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Segnalazione Privata Vulnerabilità (Security Advisory)
+    url: https://github.com/OWNER/REPO/security/advisories/new
+    about: Segnala vulnerabilità di sicurezza in forma riservata (allineamento NIS2 / GDPR).
+  - name: Politica di Sicurezza & Crittografia Quantum-Ready
+    url: ../../SECURITY.md
+    about: Consulta i requisiti PQC, NIS2, GDPR e i tempi di risposta CSIRT.
