@@ -1,0 +1,42 @@
+#!/usr/bin/env sh
+# Hook Git commit-msg: impone messaggi di commit chiari e scritti in italiano
+set -eu
+
+MSG_FILE="${1:-}"
+if [ -z "$MSG_FILE" ] || [ ! -f "$MSG_FILE" ]; then
+  exit 0
+fi
+
+# Estrae la prima riga non vuota e non commentata
+SUBJECT="$(grep -v '^[[:space:]]*#' "$MSG_FILE" | grep -v '^[[:space:]]*$' | head -n 1 || true)"
+
+if [ -z "$SUBJECT" ]; then
+  echo "Errore commit-msg: il messaggio di commit non puo' essere vuoto." >&2
+  echo "Scrivere il messaggio di commit in italiano (es. 'feat(magazzino): aggiunta ricerca barcode EAN-13')." >&2
+  exit 1
+fi
+
+# Ignora i commit di merge/revert generati automaticamente se contengono almeno una descrizione leggibile
+case "$SUBJECT" in
+  Merge\ *|Revert\ *)
+    exit 0
+    ;;
+esac
+
+if [ "${#SUBJECT}" -lt 8 ]; then
+  echo "Errore commit-msg: descrizione troppo breve ('${SUBJECT}')." >&2
+  echo "Usare un messaggio descrittivo in italiano (es. 'fix(fatture): corretto arrotondamento IVA 22%')." >&2
+  exit 1
+fi
+
+# Blocca titoli puramente inglesi tipici non tradotti
+LOWER_SUBJ="$(printf '%s' "$SUBJECT" | tr '[:upper:]' '[:lower:]')"
+case "$LOWER_SUBJ" in
+  "wip"|"update"|"fix"|"init"|"initial commit"|"fix bug"|"update readme"|"minor fix"|"changes"|"test commit")
+    echo "Errore commit-msg: scrivere tutti i messaggi di commit in italiano (rilevato: '${SUBJECT}')." >&2
+    echo "Consultare CONTRIBUTING.md o il template .gitmessage." >&2
+    exit 1
+    ;;
+esac
+
+exit 0

@@ -2,6 +2,8 @@ node_modules
 dist
 dist-server
 .git
+.githooks
+.gitmessage
 .github
 .aistudio
 .env
@@ -9,6 +11,9 @@ dist-server
 data/*.json
 data/csv-uploads/*
 config/admin.config.json
+config.mk
+client/config.mk
+rust-server/config.mk
 rust-server/target
 client/target
 client/windows/bin

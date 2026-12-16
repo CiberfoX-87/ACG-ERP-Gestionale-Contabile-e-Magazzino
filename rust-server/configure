@@ -1,0 +1,82 @@
+#!/usr/bin/env sh
+# Configuratore build locale per il server nativo Rust ACG ERP (rust-server/) senza Docker
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PREFIX="/usr/local"
+PROFILE="release"
+TARGET=""
+
+usage() {
+  cat <<'EOF'
+Uso: ./configure [OPZIONI]
+
+Configura la compilazione locale nativa di acg-server (Rust + MariaDB + GnuPG).
+
+Opzioni:
+  --prefix=DIR       Directory di installazione (predefinita: /usr/local)
+  --release          Profilo ottimizzato release (predefinito)
+  --debug            Profilo debug
+  --target=TRIPLE    Target Rust (es. x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu)
+  -h, --help         Mostra questo aiuto
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --prefix=*) PREFIX="${1#*=}" ;;
+    --release) PROFILE="release" ;;
+    --debug) PROFILE="debug" ;;
+    --target=*) TARGET="${1#*=}" ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Opzione non riconosciuta: $1" >&2; usage >&2; exit 1 ;;
+  esac
+  shift
+done
+
+case "$PREFIX" in
+  ""|*[!A-Za-z0-9_./:-]*)
+    echo "Errore: percorso --prefix non valido: $PREFIX" >&2
+    exit 1
+    ;;
+esac
+
+CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
+GPG_BIN="$(command -v gpg 2>/dev/null || true)"
+MARIADB_BIN="$(command -v mariadb 2>/dev/null || command -v mysql 2>/dev/null || true)"
+
+if [ "$PROFILE" = "release" ]; then
+  CARGO_FLAGS="--release"
+else
+  CARGO_FLAGS=""
+fi
+
+if [ -n "$TARGET" ]; then
+  TARGET_FLAG="--target ${TARGET}"
+  EXE_PATH="target/${TARGET}/${PROFILE}/acg-server"
+else
+  TARGET_FLAG=""
+  EXE_PATH="target/${PROFILE}/acg-server"
+fi
+
+cat > "${SCRIPT_DIR}/config.mk" <<EOF
+# Generato automaticamente da rust-server/configure - non modificare manualmente
+PREFIX := ${PREFIX}
+BINDIR := ${PREFIX}/bin
+DATADIR := ${PREFIX}/share/acg-server
+PROFILE := ${PROFILE}
+CARGO_FLAGS := ${CARGO_FLAGS}
+TARGET_FLAG := ${TARGET_FLAG}
+EXE_PATH := ${EXE_PATH}
+CARGO := ${CARGO_BIN}
+GPG := ${GPG_BIN}
+MARIADB := ${MARIADB_BIN}
+EOF
+
+echo "Configurazione locale rust-server completata:"
+echo "  Cargo    : ${CARGO_BIN:-NON TROVATO}"
+echo "  GnuPG    : ${GPG_BIN:-non rilevato (necessario a runtime per cifratura OpenPGP)}"
+echo "  MariaDB  : ${MARIADB_BIN:-non rilevato (necessario DB locale o remoto a runtime)}"
+echo "  Profilo  : ${PROFILE}"
+echo "  Target   : ${TARGET:-nativo host}"
+echo "  Output   : ${SCRIPT_DIR}/config.mk"

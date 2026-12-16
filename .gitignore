@@ -9,6 +9,7 @@ coverage/
 config/admin.config.json
 config.mk
 client/config.mk
+rust-server/config.mk
 client/target/
 client/build/
 client/windows/bin/
@@ -18,3 +19,4 @@ data/*.json
 data/csv-uploads/
 dist-server/
 release-artifacts/
+.aistudio/

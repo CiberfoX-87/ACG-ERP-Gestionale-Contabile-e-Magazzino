@@ -1,4 +1,5 @@
-name: Multi-Platform Release (GitHub + Docker GHCR)
+# Workflow Release Multipiattaforma: pacchetti nativi locali e immagine Docker opzionale
+name: Release Multipiattaforma (Sorgenti/Binari Locali + Docker Opzionale)
 
 on:
   push:
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release version tag (e.g. v2.0.0)"
+        description: "Tag versione di rilascio (es. v2.0.0)"
         required: true
         default: "v2.0.0"
 
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   prepare-notes:
-    name: Extract Release Changelog
+    name: Estrazione note di rilascio dal Changelog
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.meta.outputs.version }}
@@ -36,7 +37,7 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then
-            echo "Release ACG ERP v${VER}" > release-notes.md
+            echo "Rilascio ACG ERP v${VER}" > release-notes.md
           fi
 
       - uses: actions/upload-artifact@v4
@@ -45,7 +46,7 @@ jobs:
           path: release-notes.md
 
   build-web-bundle:
-    name: Web & Node.js Server Bundle
+    name: Pacchetto Web & Server Node.js Standalone
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
@@ -56,7 +57,7 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: npm run lint
-      - run: npx tsx --test src/utils/*.test.ts server/*.test.ts
+      - run: npm test
       - run: sh ./scripts/build-release.sh "${{ needs.prepare-notes.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
@@ -72,14 +73,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-unknown-linux-gnu
-      - name: Build acg-pdl & acg-server (x86_64)
+      - name: Compilazione binari Linux x86_64
         run: |
           cd client && cargo build --release --target x86_64-unknown-linux-gnu && cd ..
           cd rust-server && cargo build --release --target x86_64-unknown-linux-gnu --bin acg-server && cd ..
           mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
           cp client/target/x86_64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
           cp rust-server/target/x86_64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
+          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
           tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
       - uses: actions/upload-artifact@v4
         with:
@@ -87,7 +88,7 @@ jobs:
           path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz
 
   build-linux-aarch64:
-    name: Linux ARM64 (Client PDL)
+    name: Linux ARM64 (Client PDL + Server Rust)
     needs: prepare-notes
     runs-on: ubuntu-24.04-arm
     steps:
@@ -95,14 +96,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-unknown-linux-gnu
-      - name: Build acg-pdl & acg-server (aarch64)
+      - name: Compilazione binari Linux ARM64
         run: |
           cd client && cargo build --release --target aarch64-unknown-linux-gnu && cd ..
           cd rust-server && cargo build --release --target aarch64-unknown-linux-gnu --bin acg-server && cd ..
           mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
           cp client/target/aarch64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
           cp rust-server/target/aarch64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
+          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
           tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-aarch64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
       - uses: actions/upload-artifact@v4
         with:
@@ -125,7 +126,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Build Windows MSVC binary
+      - name: Compilazione binario Windows MSVC
         shell: pwsh
         run: |
           cd client
@@ -134,7 +135,7 @@ jobs:
           $stage = "acg-pdl-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "client/target/${{ matrix.target }}/release/acg-pdl.exe" "$stage/"
-          Copy-Item "client/pdl-config.toml.example","LICENSE","README.md","CHANGELOG.md" "$stage/"
+          Copy-Item "client/pdl-config.toml.example","LICENSE","README.md","CHANGELOG.md","CONTRIBUTING.md" "$stage/"
           Compress-Archive -Path "$stage/*" -DestinationPath "${stage}.zip"
       - uses: actions/upload-artifact@v4
         with:
@@ -150,7 +151,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - name: Build Universal Binary with lipo
+      - name: Compilazione Universal Binary con lipo
         run: |
           cd client
           cargo build --release --target aarch64-apple-darwin
@@ -163,7 +164,7 @@ jobs:
             client/target/x86_64-apple-darwin/release/acg-pdl \
             -output "$STAGE/acg-pdl"
           chmod +x "$STAGE/acg-pdl"
-          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md "$STAGE/"
+          cp client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
@@ -171,7 +172,7 @@ jobs:
           path: acg-pdl-v${{ needs.prepare-notes.outputs.version }}-macos-universal.tar.gz
 
   docker-publish:
-    name: Docker Image (amd64 + arm64)
+    name: Immagine Docker Opzionale (amd64 + arm64)
     needs: prepare-notes
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
@@ -201,7 +202,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
   publish-github-release:
-    name: Create GitHub Release
+    name: Pubblicazione GitHub Release con Checksum
     needs:
       - prepare-notes
       - build-web-bundle
@@ -217,13 +218,13 @@ jobs:
           path: dist-release
           merge-multiple: true
 
-      - name: Generate SHA256SUMS and SHA512SUMS
+      - name: Generazione checksum SHA256 e SHA512
         run: |
           cd dist-release
           sha256sum *.tar.gz *.zip > SHA256SUMS.txt
           sha512sum *.tar.gz *.zip > SHA512SUMS.txt
 
-      - name: Publish Release with Changelog
+      - name: Pubblicazione Release con Changelog in italiano
         uses: softprops/action-gh-release@v2
         with:
           body_path: dist-release/release-notes.md

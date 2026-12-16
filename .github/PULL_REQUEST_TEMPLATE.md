@@ -1,10 +1,14 @@
-## Descrizione delle modifiche
+## Descrizione delle modifiche (in italiano)
 
-<!-- Descrivi chiaramente cosa modifica questa Pull Request e quali moduli (Web, Server Express, Client PDL, Server Rust, Docker) sono coinvolti. -->
+<!-- Descrivi in italiano cosa modifica questa Pull Request e quali componenti (Web/Node.js, Server Express, Client PDL, Server Rust, Docker opzionale) sono coinvolti. -->
 
-## Checklist di Verifica
+## Messaggi di Commit
+- [ ] Tutti i messaggi di commit di questa Pull Request sono **scritti in italiano** (seguendo `.gitmessage` e `CONTRIBUTING.md`)
+
+## Checklist di Verifica Compilazione & Sicurezza Locale
+- [ ] Compilazione locale completata senza dipendere da Docker (`./configure && make all` o `npm run build:all`)
 - [ ] `npm run lint` superato senza errori TypeScript
-- [ ] Test unitari (`npx tsx --test src/utils/*.test.ts server/*.test.ts`) superati
-- [ ] Nessun segreto o credenziale hardcoded nel codice
+- [ ] Test unitari (`make test` / `npm test`) superati
+- [ ] Nessun segreto, token o credenziale hardcoded nel codice
 - [ ] Conformità NIS2 / GDPR e validazione input server-side verificate
-- [ ] `CHANGELOG.md` aggiornato se applicabile
+- [ ] `CHANGELOG.md` e `README.md` aggiornati se applicabile

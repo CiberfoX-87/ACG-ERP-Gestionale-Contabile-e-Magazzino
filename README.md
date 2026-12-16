@@ -12,16 +12,17 @@ Sistema gestionale aziendale open source in architettura **Client / Server** per
 
 1. [Architettura del Repository](#architettura-del-repository)
 2. [Requisiti di Sistema](#requisiti-di-sistema)
-3. [Avvio Rapido & Docker Server](#avvio-rapido--docker-server)
-4. [Configurazione del Server e Password Amministratore](#configurazione-del-server-e-password-amministratore)
-5. [Compilazione con `configure` e `Makefile`](#compilazione-con-configure-e-makefile)
-6. [Compilazione Client PDL (`./client/`) per Piattaforma](#compilazione-client-pdl-client-per-piattaforma)
-7. [Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)](#server-rust--mariadb--cifratura-gpg-rust-server)
-8. [Funzionalità Principali & Tasti Funzione `F1`–`F12`](#funzionalità-principali--tasti-funzione-f1f12)
-9. [Crittografia Quantum-Ready](#crittografia-quantum-ready)
-10. [Conformità NIS2 & GDPR (Reg. UE 2016/679)](#conformità-nis2--gdpr-reg-ue-2016679)
-11. [Release Multipiattaforma GitHub](#release-multipiattaforma-github)
-12. [Licenza, Codice di Condotta e Sicurezza](#licenza-codice-di-condotta-e-sicurezza)
+3. [Compilazione ed Esecuzione Locale (Senza Docker)](#compilazione-ed-esecuzione-locale-senza-docker)
+4. [Uso Opzionale con Docker](#uso-opzionale-con-docker)
+5. [Configurazione del Server e Password Amministratore](#configurazione-del-server-e-password-amministratore)
+6. [Compilazione con `configure` e `Makefile`](#compilazione-con-configure-e-makefile)
+7. [Compilazione Client PDL (`./client/`) per Piattaforma](#compilazione-client-pdl-client-per-piattaforma)
+8. [Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)](#server-rust--mariadb--cifratura-gpg-rust-server)
+9. [Funzionalità Principali & Tasti Funzione `F1`–`F12`](#funzionalità-principali--tasti-funzione-f1f12)
+10. [Crittografia Quantum-Ready](#crittografia-quantum-ready)
+11. [Conformità NIS2 & GDPR (Reg. UE 2016/679)](#conformità-nis2--gdpr-reg-ue-2016679)
+12. [Release Multipiattaforma GitHub & Build Locale](#release-multipiattaforma-github--build-locale)
+13. [Convenzioni Commit in Italiano, Licenza e Sicurezza](#convenzioni-commit-in-italiano-licenza-e-sicurezza)
 
 ---
 
@@ -29,10 +30,13 @@ Sistema gestionale aziendale open source in architettura **Client / Server** per
 
 ```text
 .
-├── Dockerfile                 # Container produzione hardened multi-stage Node.js 22
-├── docker-compose.yml         # Orchestrazione server ERP con volumi persistenti e healthcheck
-├── configure                  # Configuratore root (rileva Node.js, npm, Cargo e delega a client/)
-├── Makefile                   # Target: all, web, client, server-rust, docker-build, release, test, lint
+├── Dockerfile                 # [Opzionale] Container produzione hardened multi-stage Node.js 22
+├── docker-compose.yml         # [Opzionale] Orchestrazione server ERP con volumi e healthcheck
+├── configure                  # Configuratore locale root (Node.js, npm, Cargo, client/, rust-server/)
+├── Makefile                   # Compilazione e avvio locale prioritari (+ target Docker opzionali)
+├── .gitmessage                # Template obbligatorio per messaggi di commit in italiano
+├── .githooks/commit-msg       # Hook Git di verifica messaggi di commit in italiano
+├── CONTRIBUTING.md            # Guida contributori, build locale senza Docker e policy commit
 ├── server.ts                  # Server Express + middleware sicurezza + API REST + frontend Vite
 ├── server/
 │   ├── quantumCrypto.ts       # Vault ML-KEM-768 + X25519 + ML-DSA-65 + AES-256-GCM + SHA3-512
@@ -45,7 +49,7 @@ Sistema gestionale aziendale open source in architettura **Client / Server** per
 │   └── database.ts            # Persistenza transazionale ERP, portabilità/oblio GDPR & simulazione auto
 ├── src/                       # Frontend React/TypeScript (terminale PDL, motori PDF/CSV/SDI)
 ├── client/                    # Client terminale nativo PDL in Rust (`acg-pdl`) per Linux/Windows/macOS
-├── rust-server/               # Server Rust Axum + MariaDB (`HMAC-SHA512`) + GnuPG OpenPGP
+├── rust-server/               # Server Rust Axum + MariaDB (`HMAC-SHA512`) + GnuPG OpenPGP (con configure/Makefile)
 ├── scripts/build-release.sh   # Generatore pacchetti release locali + checksum SHA256/SHA512
 ├── .github/                   # Workflow CI/Release multipiattaforma, Issue Templates & PR Template
 ├── LICENSE                    # Licenza Open Source Apache-2.0
@@ -58,31 +62,56 @@ Sistema gestionale aziendale open source in architettura **Client / Server** per
 
 ## Requisiti di Sistema
 
-### Componenti Web & Server Node.js
-- **Node.js** `>= 20` (raccomandato `22 LTS`) e **npm** (oppure **Docker** `>= 24`).
-- Porta `3000` disponibile per l'avvio tramite `npm run dev` / `docker compose up`.
+### Componenti Web & Server Node.js (Compilazione ed Esecuzione Locale)
+- **Node.js** `>= 20` (raccomandato `22 LTS`) e **npm**. Docker **non è necessario** per compilare né per eseguire l'ERP.
+- Porta `3000` disponibile per l'avvio tramite `npm run dev` / `make run-local`.
 
 ### Client Nativo PDL (`./client/`) e Server Rust (`./rust-server/`)
 - **Rust & Cargo** (`>= 1.78`, installabile tramite [rustup](https://rustup.rs/)).
 - **Linux**: `gcc`/`clang`, `make`, `install`, e toolchain standard POSIX.
 - **Windows**: Microsoft Visual Studio 2022 (workload *Sviluppo di applicazioni desktop con C++*) con linker MSVC e target Rust `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc`.
 - **Apple macOS**: Xcode 15+ (Command Line Tools), `lipo` per pacchetti Universal Binary (`aarch64-apple-darwin` + `x86_64-apple-darwin`).
-- **Server Rust/MariaDB**: MariaDB `10.11+` / `11.x` e `gpg` (`GnuPG 2.x`).
+- **Server Rust/MariaDB**: MariaDB `10.11+` / `11.x` e `gpg` (`GnuPG 2.x`) installati localmente o su host dedicato.
 
 ---
 
-## Avvio Rapido & Docker Server
+## Compilazione ed Esecuzione Locale (Senza Docker)
 
-### Sviluppo locale
+L'intero gestionale è progettato per essere compilato, testato ed eseguito **direttamente in locale** senza containerizzazione:
+
+### Modalità 1 — Sviluppo / Uso Rapido Node.js
 ```sh
 npm install
 cp .env.example .env
-npm run dev
+npm run dev          # Avvia frontend + backend su http://127.0.0.1:3000
 ```
 
-### Container Docker (Node.js Server Produzione)
+### Modalità 2 — Compilazione Locale Standalone (Produzione Senza Docker)
 ```sh
-# Avvio con Docker Compose (porta 3000, volume persistente acg_erp_data, non-root user)
+npm install
+cp .env.example .env
+npm run build:all    # Compila UI (dist/) e server Node.js standalone (dist-server/server.mjs)
+npm run start:local  # Avvia il server compilato localmente su http://127.0.0.1:3000
+```
+Oppure tramite `configure` + `Makefile` (compila in automatico anche client PDL e server Rust se `cargo` è presente):
+```sh
+./configure --prefix=/usr/local --release
+make build-local
+make run-local
+```
+Per installare sul sistema (`acg-erp-server` + asset web + eventuali binari nativi in `/usr/local/bin`):
+```sh
+sudo make install PREFIX=/usr/local
+```
+
+---
+
+## Uso Opzionale con Docker
+
+Docker è **un'opzione facoltativa** per chi preferisce il deployment in container isolati; non sostituisce la compilazione locale:
+
+```sh
+# Avvio opzionale con Docker Compose (porta 3000, volume persistente acg_erp_data, non-root user)
 make docker-up
 
 # Oppure build manuale immagine
@@ -110,10 +139,11 @@ Copiare `.env.example` in `.env` e valorizzare i segreti infrastrutturali:
 
 ```sh
 ./configure --prefix=/usr/local --release
-make all        # Compila il bundle web (e ./client/ se cargo e' installato)
-make test       # Esegue i test unitari TypeScript (e cargo test se disponibile)
-make lint       # Esegue tsc --noEmit
-make release    # Crea archivio release e checksum SHA256/SHA512
+make build-local   # Compila UI Web + Server Node.js (+ client/ e rust-server/ se Cargo presente)
+make run-local     # Avvia localmente il server Node.js compilato (senza Docker)
+make test          # Esegue i test unitari TypeScript (e Rust se disponibile)
+make lint          # Esegue tsc --noEmit
+make release       # Crea archivi release locali e checksum SHA256/SHA512
 ```
 
 ---
@@ -146,13 +176,19 @@ cd client/apple
 
 ## Server Rust + MariaDB + Cifratura GPG (`./rust-server/`)
 
+### Compilazione ed Esecuzione Locale Nativa (Consigliata / Senza Docker)
 ```sh
 cd rust-server
 cp .env.example .env
-# Eseguire le migrazioni SQL incluse 001_init_mariadb.sql e 002_quantum_ready_sha512.sql (CHAR(128))
-cargo run --release -p acg-server
+# Applicare su MariaDB le migrazioni crates/server/migrations/001_init_mariadb.sql e 002_quantum_ready_sha512.sql
+./configure --prefix=/usr/local --release
+make build
+make test
+make run
 ```
-Oppure tramite container:
+Oppure dalla root del repository: `make server-rust` / `make run-rust-server`.
+
+### Esecuzione Opzionale via Docker
 ```sh
 cd rust-server/deploy
 docker compose up -d --build
@@ -215,8 +251,9 @@ Creando un tag semantico `git tag v2.0.0 && git push origin v2.0.0`, il workflow
 
 ---
 
-## Licenza, Codice di Condotta e Sicurezza
+## Convenzioni Commit in Italiano, Licenza e Sicurezza
 
+- **Tutti i messaggi di commit devono essere scritti in italiano** (es. `feat(sdi): ...`, `sicurezza(server): ...`, `build(locale): ...`). Eseguendo `./configure` vengono attivati automaticamente il template `.gitmessage` e l'hook `.githooks/commit-msg`. Consultare **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
 - Distribuito con licenza open source **[Apache License 2.0](./LICENSE)**.
 - La partecipazione alla community è regolata dal **[Codice di Condotta](./CODE_OF_CONDUCT.md)**.
 - Le segnalazioni di sicurezza devono seguire la procedura riservata descritta in **[SECURITY.md](./SECURITY.md)** (senza aprire issue pubbliche).

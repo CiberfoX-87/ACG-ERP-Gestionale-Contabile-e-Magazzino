@@ -16,7 +16,7 @@ WEB_STAGE="${OUT_DIR}/acg-erp-server-v${VERSION}-node-bundle"
 mkdir -p "${WEB_STAGE}/config" "${WEB_STAGE}/data"
 cp -R dist "${WEB_STAGE}/dist"
 cp -R dist-server "${WEB_STAGE}/dist-server"
-cp package.json Dockerfile docker-compose.yml .dockerignore LICENSE CODE_OF_CONDUCT.md SECURITY.md README.md CHANGELOG.md .env.example "${WEB_STAGE}/"
+cp package.json Dockerfile docker-compose.yml .dockerignore LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md .env.example "${WEB_STAGE}/"
 if [ -f "package-lock.json" ]; then
   cp package-lock.json "${WEB_STAGE}/"
 fi
@@ -28,7 +28,7 @@ rm -rf "${WEB_STAGE}"
 echo "==> [2/5] Impacchettamento sorgenti compilabili Client PDL e Server Rust (Linux / Windows / macOS)..."
 SRC_STAGE="${OUT_DIR}/acg-erp-native-sources-v${VERSION}"
 mkdir -p "${SRC_STAGE}"
-cp Makefile configure LICENSE CODE_OF_CONDUCT.md SECURITY.md README.md CHANGELOG.md "${SRC_STAGE}/"
+cp Makefile configure LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md "${SRC_STAGE}/"
 # Copia client/ e rust-server/ escludendo directory di build temporanee target/
 tar --exclude='target' --exclude='*.log' -cf - client rust-server | tar -xf - -C "${SRC_STAGE}"
 tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-native-sources-v${VERSION}.tar.gz" "acg-erp-native-sources-v${VERSION}"

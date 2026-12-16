@@ -1,0 +1,21 @@
+# <tipo>(<ambito>): <descrizione sintetica in italiano (max 72 caratteri)>
+#
+# Tipi ammessi (in italiano o convenzionali documentati in italiano):
+#   feat       - Nuova funzionalita' applicativa o di sistema
+#   fix        - Correzione di un bug o anomalia
+#   sicurezza  - Hardening, patch vulnerabilita', NIS2, GDPR o PQC
+#   docs       - Aggiornamento README, CHANGELOG, CONTRIBUTING o commenti
+#   build      - Sistema di compilazione locale (configure, Makefile, package.json) o Docker opzionale
+#   refactor   - Ristrutturazione codice senza cambio funzionale
+#   test       - Aggiunta o aggiornamento test automatici
+#   chore      - Manutenzione repository, CI/CD e script
+#
+# Esempi validi:
+#   feat(sdi): aggiunta gestione reverse charge TD16 su fatture passive
+#   sicurezza(server): protezione Bearer admin su export portabilita' GDPR
+#   build(locale): aggiunta compilazione locale standalone senza Docker
+#   docs(readme): aggiornamento guida compilazione locale e commit in italiano
+#
+# Corpo opzionale (spiega il perche' della modifica in italiano):
+#
+# Riferimenti opzionali (es. Chiude #123):

@@ -1,28 +1,34 @@
 #!/usr/bin/env sh
-# Configuratore principale repository ACG ERP (Web/Server Node + Client PDL)
+# Configuratore principale repository ACG ERP (Compilazione Locale Web/Server Node + Client PDL + Server Rust; Docker opzionale)
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 PREFIX="/usr/local"
 PROFILE="release"
 TARGET=""
+WITH_RUST_SERVER="auto"
 
 usage() {
   cat <<'EOF'
 Uso: ./configure [OPZIONI]
 
-Configura sia l'ambiente principale (Node.js/TypeScript) che il client PDL (Rust).
+Configura la compilazione locale nativa completa di ACG ERP senza dipendere da Docker:
+  - Interfaccia Web (Vite/React) + Server Node.js/Express (esbuild)
+  - Client terminale nativo PDL (./client/)
+  - Server nativo Rust + MariaDB + GnuPG (./rust-server/)
 
 Opzioni:
-  --prefix=DIR       Directory di installazione (predefinita: /usr/local)
-  --release          Profilo ottimizzato release (predefinito)
-  --debug            Profilo debug
-  --target=TRIPLE    Target Rust per il client PDL
-  -h, --help         Mostra questo messaggio di aiuto
+  --prefix=DIR          Directory di installazione (predefinita: /usr/local)
+  --release             Profilo ottimizzato release (predefinito)
+  --debug               Profilo debug
+  --target=TRIPLE       Target Rust per il client PDL
+  --with-rust-server    Abilita esplicitamente la configurazione di rust-server/
+  --without-rust-server Disabilita la configurazione automatica di rust-server/
+  -h, --help            Mostra questo messaggio di aiuto
 EOF
 }
 
-# Conserva gli argomenti per inoltrarli in sicurezza a client/configure
+# Conserva gli argomenti da inoltrare ai sottoconfiguratori client/ e rust-server/
 for arg in "$@"; do
   case "$arg" in
     --prefix=*)
@@ -36,6 +42,12 @@ for arg in "$@"; do
       ;;
     --target=*)
       TARGET="${arg#*=}"
+      ;;
+    --with-rust-server)
+      WITH_RUST_SERVER="yes"
+      ;;
+    --without-rust-server)
+      WITH_RUST_SERVER="no"
       ;;
     -h|--help)
       usage
@@ -56,6 +68,8 @@ NODE_BIN="$(command -v node 2>/dev/null || true)"
 NPM_BIN="$(command -v npm 2>/dev/null || true)"
 NPX_BIN="$(command -v npx 2>/dev/null || true)"
 CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
+RUSTC_BIN="$(command -v rustc 2>/dev/null || true)"
+DOCKER_BIN="$(command -v docker 2>/dev/null || true)"
 
 cat > "${SCRIPT_DIR}/config.mk" <<EOF
 # Generato automaticamente da ./configure - non modificare manualmente
@@ -67,14 +81,34 @@ NODE := ${NODE_BIN}
 NPM := ${NPM_BIN}
 NPX := ${NPX_BIN}
 CARGO := ${CARGO_BIN}
+RUSTC := ${RUSTC_BIN}
+DOCKER := ${DOCKER_BIN}
+WITH_RUST_SERVER := ${WITH_RUST_SERVER}
 EOF
 
-echo "Configurazione root ACG ERP completata:"
-echo "  Sistema host : ${HOST_OS}"
-echo "  Node.js      : ${NODE_BIN:-NON TROVATO}"
-echo "  npm          : ${NPM_BIN:-NON TROVATO}"
-echo "  Cargo (Rust) : ${CARGO_BIN:-NON TROVATO (compilazione client PDL disabilitata fino all'installazione)}"
-echo "  File creato  : ${SCRIPT_DIR}/config.mk"
+# Se il repository Git locale e' presente, attiva automaticamente template e hook commit in italiano
+if [ -d "${SCRIPT_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
+  if [ -f "${SCRIPT_DIR}/.gitmessage" ]; then
+    git -C "${SCRIPT_DIR}" config commit.template .gitmessage || true
+  fi
+  if [ -d "${SCRIPT_DIR}/.githooks" ]; then
+    chmod +x "${SCRIPT_DIR}/.githooks/"* 2>/dev/null || true
+    git -C "${SCRIPT_DIR}" config core.hooksPath .githooks || true
+  fi
+fi
+
+echo "Configurazione compilazione locale ACG ERP completata:"
+echo "  Sistema host   : ${HOST_OS}"
+echo "  Node.js        : ${NODE_BIN:-NON TROVATO}"
+echo "  npm            : ${NPM_BIN:-NON TROVATO}"
+echo "  Cargo / Rustc  : ${CARGO_BIN:-NON TROVATO (client/ e rust-server/ richiedono Rust)}"
+echo "  Docker         : ${DOCKER_BIN:-non rilevato [opzionale, non necessario per compilazione/avvio locale]}"
+echo "  File creato    : ${SCRIPT_DIR}/config.mk"
 echo ""
 
-sh "${SCRIPT_DIR}/client/configure" "$@"
+sh "${SCRIPT_DIR}/client/configure" --prefix="${PREFIX}" "--${PROFILE}" ${TARGET:+--target="${TARGET}"}
+
+if [ "${WITH_RUST_SERVER}" != "no" ] && [ -f "${SCRIPT_DIR}/rust-server/configure" ]; then
+  echo ""
+  sh "${SCRIPT_DIR}/rust-server/configure" --prefix="${PREFIX}" "--${PROFILE}" ${TARGET:+--target="${TARGET}"}
+fi

@@ -36,6 +36,8 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
   - Licenza Open Source **Apache License 2.0** (`/LICENSE`), `CODE_OF_CONDUCT.md` (Contributor Covenant v2.1), `SECURITY.md`, Issue Templates (`.github/ISSUE_TEMPLATE/`) e Pull Request Template.
 
 ### Modificato & Standardizzazione Codice
+- **Compilazione ed esecuzione locale sempre disponibili (Docker strettamente opzionale)**: aggiunti script `build:server`, `build:all`, `start:local`, `test` in `package.json`, potenziati `./configure` e `./Makefile` (`build-local`, `server-node`, `run-dev`, `run-local`, `run-client`, `run-rust-server`, `install`), e introdotti `./rust-server/configure` e `./rust-server/Makefile` per compilare ed eseguire nativamente ogni componente senza dipendere da Docker.
+- **Messaggi di commit e contributi in italiano**: introdotti `.gitmessage`, hook `.githooks/commit-msg` (attivato automaticamente da `./configure`), guida `CONTRIBUTING.md`, workflow CI/Release e template Pull Request completamente in italiano.
 - **Commenti sorgente integralmente in italiano**: riscritti in italiano tutti i commenti, blocchi JSDoc/rustdoc e annotazioni tecniche su tutto il repository (`server.ts`, `server/`, `src/`, `client/`, `rust-server/`, `scripts/`, `Makefile`, `configure`, `Dockerfile`, `.github/`).
 - **Pacchetto release locale e CI v2.0.0 (`scripts/build-release.sh`)**: generazione di `acg-erp-server-v2.0.0-web-node.tar.gz`, archivio sorgenti nativi multipiattaforma `acg-erp-native-sources-v2.0.0.tar.gz`, `RELEASE_NOTES.md` estratto dal changelog e manifest `SHA256SUMS.txt` / `SHA512SUMS.txt`.
 

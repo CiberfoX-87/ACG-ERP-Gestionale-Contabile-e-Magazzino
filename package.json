@@ -7,10 +7,14 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs",
+    "build:all": "npm run build && npm run build:server",
     "start": "node server.ts",
+    "start:local": "NODE_ENV=production node dist-server/server.mjs",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "clean": "rm -rf dist dist-server server.js",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/utils/*.test.ts server/*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
