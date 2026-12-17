@@ -44,6 +44,66 @@ module acg_models
   integer, parameter :: MAX_BANKS       = 16
   integer, parameter :: MAX_AUDIT_LOGS  = 512
   integer, parameter :: MAX_CONNECTORS  = 16
+  integer, parameter :: MAX_DOC_LINES   = 16
+  integer, parameter :: MAX_INVOICES    = 256
+  integer, parameter :: MAX_DDTS        = 256
+  integer, parameter :: MAX_GDPR_REQS   = 128
+
+  type :: invoice_line_t
+    character(len=STR_MD) :: description = ''
+    real(wp)              :: quantity = 1.0_wp
+    real(wp)              :: unit_price = 0.0_wp
+    integer(i32)          :: vat_rate = 22_i32
+    character(len=16)     :: natura_iva = ''
+  end type invoice_line_t
+
+  type :: invoice_record_t
+    character(len=STR_XS) :: id = ''
+    character(len=16)     :: direction = 'ATTIVA'     ! ATTIVA | PASSIVA
+    character(len=16)     :: doc_type = 'TD01'        ! TD01 | TD04 | TD16 | TD24
+    character(len=STR_SM) :: doc_number = ''
+    character(len=16)     :: date = ''
+    character(len=STR_XS) :: partner_id = ''
+    logical               :: reverse_charge = .false.
+    character(len=16)     :: rc_natura = ''           ! N6.1..N6.9
+    real(wp)              :: total_net = 0.0_wp
+    real(wp)              :: total_vat = 0.0_wp
+    real(wp)              :: total_gross = 0.0_wp
+    character(len=16)     :: sdi_status = 'BOZZA'     ! BOZZA | GENERATA | INVIATA
+    integer(i32)          :: num_lines = 0_i32
+    type(invoice_line_t)  :: lines(MAX_DOC_LINES)
+  end type invoice_record_t
+
+  type :: ddt_line_t
+    character(len=STR_XS) :: item_id = ''
+    character(len=STR_MD) :: description = ''
+    real(wp)              :: quantity = 1.0_wp
+    real(wp)              :: unit_price = 0.0_wp
+    integer(i32)          :: vat_rate = 22_i32
+  end type ddt_line_t
+
+  type :: ddt_record_t
+    character(len=STR_XS) :: id = ''
+    character(len=STR_SM) :: ddt_number = ''
+    character(len=16)     :: date = ''
+    character(len=STR_XS) :: partner_id = ''
+    character(len=STR_SM) :: transport_reason = 'Vendita'
+    character(len=STR_SM) :: carrier = 'Mittente'
+    integer(i32)          :: packages = 1_i32
+    real(wp)              :: weight_kg = 1.0_wp
+    character(len=STR_XS) :: converted_invoice_id = ''
+    integer(i32)          :: num_lines = 0_i32
+    type(ddt_line_t)      :: lines(MAX_DOC_LINES)
+  end type ddt_record_t
+
+  type :: gdpr_request_t
+    character(len=STR_XS) :: id = ''
+    character(len=16)     :: req_type = 'ART_15'     ! ART_15 | ART_17 | ART_20 | ART_33
+    character(len=STR_XS) :: partner_id = ''
+    character(len=16)     :: created_date = ''
+    character(len=16)     :: status = 'COMPLETATA'
+    character(len=STR_LG) :: summary = ''
+  end type gdpr_request_t
 
   type :: bank_account_t
     character(len=STR_XS) :: id = ''
@@ -219,6 +279,12 @@ module acg_models
     type(mail_config_t)         :: mail_cfg
     integer(i32)                :: num_connectors = 0_i32
     type(rest_connector_t)      :: connectors(MAX_CONNECTORS)
+    integer(i32)                :: num_invoices = 0_i32
+    type(invoice_record_t)      :: invoices(MAX_INVOICES)
+    integer(i32)                :: num_ddts = 0_i32
+    type(ddt_record_t)          :: ddts(MAX_DDTS)
+    integer(i32)                :: num_gdpr_reqs = 0_i32
+    type(gdpr_request_t)        :: gdpr_reqs(MAX_GDPR_REQS)
     type(nis2_gdpr_status_t)    :: compliance
     logical                     :: autoparts_loaded = .false.
   end type erp_state_t

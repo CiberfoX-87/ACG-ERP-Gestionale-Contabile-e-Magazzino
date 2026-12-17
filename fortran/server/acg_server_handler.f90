@@ -5,6 +5,7 @@ module acg_server_handler
   use acg_models
   use acg_compliance
   use acg_engine
+  use acg_sdi_ddt_pdf
   use acg_seed
   use acg_protocol
   use acg_audit
@@ -24,13 +25,15 @@ contains
     character(len=:), allocatable, intent(out)   :: resp_out
     logical,                       intent(out)   :: stop_server
 
-    character(len=:), allocatable :: op, ws, usr, tok, arg
+    character(len=:), allocatable :: op, ws, usr, tok, arg, doc_payload
     logical :: auth_ok, op_ok, chain_ok
     character(len=STR_XS) :: auth_code, clean_ws, clean_usr
     character(len=STR_LG) :: auth_msg, err_msg
     type(bilancio_cee_t) :: bil
     type(liquidazione_iva_t) :: iva
-    integer(i32) :: imp_cnt, rej_cnt, i
+    type(ddt_record_t) :: new_ddt
+    type(invoice_record_t) :: new_inv
+    integer(i32) :: imp_cnt, rej_cnt, i, pdf_len
     real(wp) :: cash_liq, rec_open, pay_open
     character(len=4096) :: summary
 
@@ -137,6 +140,69 @@ contains
                   trim(logger%records(i)%action) // ' (' // trim(logger%records(i)%actor_ip) // ')'
       end do
       resp_out = 'STATUS=OK|CODE=CPC0600|MSG=' // trim(summary)
+
+    case ('CREATE_DDT')
+      call create_ddt_record(state, 'DDT-2026-001', REFERENCE_TODAY, 'p-cli-1', 'wh-1', &
+        'Fornitura barre acciaio C45', 2.0_wp, 65.0_wp, new_ddt, op_ok, err_msg)
+      if (op_ok) then
+        call save_vault_snapshot(cfg%vault_path, cfg%hmac_key, state, op_ok, err_msg)
+        call append_audit_event(logger, 'APP', 'INFO', clean_usr, peer_ip, 'CREATE_DDT', &
+          'Creato DDT ' // trim(new_ddt%id))
+        resp_out = 'STATUS=OK|CODE=CPC0610|MSG=CPC0610: DDT registrato.|DDT_ID=' // trim(new_ddt%id)
+      else
+        resp_out = 'STATUS=ERROR|CODE=CPF4107|MSG=' // trim(err_msg)
+      end if
+
+    case ('CONVERT_DDT')
+      call convert_ddt_to_invoice(state, arg, 'FV-2026-TD24', REFERENCE_TODAY, new_inv, op_ok, err_msg)
+      if (op_ok) then
+        call save_vault_snapshot(cfg%vault_path, cfg%hmac_key, state, op_ok, err_msg)
+        call append_audit_event(logger, 'APP', 'INFO', clean_usr, peer_ip, 'CONVERT_DDT', &
+          'Convertito DDT ' // trim(arg) // ' in ' // trim(new_inv%id))
+        resp_out = 'STATUS=OK|CODE=CPC0611|MSG=CPC0611: DDT convertito in fattura TD24.|INV_ID=' // trim(new_inv%id)
+      else
+        resp_out = 'STATUS=ERROR|CODE=CPF4042|MSG=' // trim(err_msg)
+      end if
+
+    case ('GEN_XML')
+      if (state%num_invoices < 1_i32) then
+        resp_out = 'STATUS=ERROR|CODE=CPF4043|MSG=CPF4043: Nessuna fattura disponibile per export XML.'
+      else
+        call generate_fatturapa_xml(state, state%invoices(state%num_invoices), doc_payload, op_ok, err_msg)
+        if (op_ok) then
+          resp_out = 'STATUS=OK|CODE=CPC0620|MSG=CPC0620: XML FatturaPA v1.2.2 generato.|XML=' // trim(doc_payload)
+        else
+          resp_out = 'STATUS=ERROR|CODE=CPF4041|MSG=' // trim(err_msg)
+        end if
+      end if
+
+    case ('GEN_PDF')
+      call generate_bilancio_pdf_bytes(state, doc_payload, pdf_len)
+      call append_audit_event(logger, 'APP', 'INFO', clean_usr, peer_ip, 'GEN_PDF', &
+        'Generato PDF 1.4 Bilancio CEE nativo')
+      write(summary, '("CPC0630: Documento PDF-1.4 nativo generato (",I0," byte).")') pdf_len
+      resp_out = 'STATUS=OK|CODE=CPC0630|MSG=' // trim(summary) // '|PDF_BYTES=' // trim(summary)
+
+    case ('GDPR_EXPORT')
+      call gdpr_export_partner_json(state, arg, doc_payload, op_ok, err_msg)
+      if (op_ok) then
+        call append_audit_event(logger, 'SYS_ADMIN', 'INFO', clean_usr, peer_ip, 'GDPR_EXPORT', &
+          'Esportazione portabilita GDPR Art. 20 per ' // trim(arg))
+        resp_out = 'STATUS=OK|CODE=CPC0715|MSG=CPC0715: Export GDPR completato.|DATA=' // trim(doc_payload)
+      else
+        resp_out = 'STATUS=ERROR|CODE=CPF4041|MSG=' // trim(err_msg)
+      end if
+
+    case ('GDPR_ANON')
+      call gdpr_pseudonymize_partner(state, arg, op_ok, err_msg)
+      if (op_ok) then
+        call save_vault_snapshot(cfg%vault_path, cfg%hmac_key, state, op_ok, err_msg)
+        call append_audit_event(logger, 'SYS_ADMIN', 'WARN', clean_usr, peer_ip, 'GDPR_ANON', &
+          'Pseudonimizzazione GDPR Art. 17 per ' // trim(arg))
+        resp_out = 'STATUS=OK|CODE=CPC0717|MSG=CPC0717: Soggetto pseudonimizzato ai sensi Art. 17 GDPR.'
+      else
+        resp_out = 'STATUS=ERROR|CODE=CPF4041|MSG=' // trim(err_msg)
+      end if
 
     case ('RESET_SYSTEM')
       call init_seed_state(state)

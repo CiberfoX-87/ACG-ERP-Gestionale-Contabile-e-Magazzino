@@ -7,6 +7,7 @@ program acg_test_suite
   use acg_compliance
   use acg_crypto
   use acg_engine
+  use acg_sdi_ddt_pdf
   use acg_seed
   use acg_protocol
   use acg_menu_tree
@@ -26,6 +27,7 @@ program acg_test_suite
   call test_socket_validation_and_ssrf()
   call test_crypto_audit_and_auth()
   call test_rpc_reset_requires_admin()
+  call test_sdi_ddt_pdf_and_gdpr()
 
   write(*, '(A,I0,A,I0,A)') 'Riepilogo test Fortran: ', passed, ' superati, ', failed, ' falliti.'
   if (failed > 0) stop 1
@@ -208,5 +210,48 @@ contains
       '127.0.0.1', cfg, state, logger, resp, stop_srv)
     call assert_true(index(resp, 'CPC0999') > 0, 'RESET_SYSTEM consentito con credenziale admin valida')
   end subroutine test_rpc_reset_requires_admin
+
+  subroutine test_sdi_ddt_pdf_and_gdpr()
+    type(erp_state_t)      :: st
+    type(invoice_line_t)   :: rc_lines(1)
+    type(invoice_record_t) :: inv_rc, inv_ddt
+    type(ddt_record_t)     :: ddt
+    character(len=:), allocatable :: xml_doc, pdf_doc, gdpr_json
+    integer(i32) :: pdf_len
+    logical :: ok
+    character(len=STR_LG) :: msg
+
+    call init_seed_state(st)
+
+    ! Test Reverse Charge TD16 + FatturaPA XML escaping
+    rc_lines(1) = invoice_line_t('Subappalto saldatura <spec & test>', 1.0_wp, 1000.0_wp, 22_i32, 'N6.1')
+    call create_invoice_with_sdi(st, 'PASSIVA', 'TD16', 'FA-RC-01', REFERENCE_TODAY, 'p-for-1', &
+      rc_lines, 1_i32, .true., 'N6.1', inv_rc, ok, msg)
+    call assert_true(ok .and. trim(inv_rc%doc_type) == 'TD16' .and. abs(inv_rc%total_gross - 1000.0_wp) < 0.01_wp, &
+      'Fattura passiva Reverse Charge TD16 con doppio girocontamento IVA')
+
+    call generate_fatturapa_xml(st, inv_rc, xml_doc, ok, msg)
+    call assert_true(ok .and. index(xml_doc, 'FatturaElettronica') > 0 .and. index(xml_doc, '&lt;spec &amp; test&gt;') > 0, &
+      'Generazione XML FatturaPA v1.2.2 con XML escaping anti-injection')
+
+    ! Test DDT -> Fattura Differita TD24
+    call create_ddt_record(st, 'DDT-2026-88', REFERENCE_TODAY, 'p-cli-1', 'wh-1', 'Barre acciaio', &
+      2.0_wp, 50.0_wp, ddt, ok, msg)
+    call assert_true(ok, 'Creazione DDT con scarico magazzino CMP')
+    call convert_ddt_to_invoice(st, ddt%id, 'FV-TD24-88', REFERENCE_TODAY, inv_ddt, ok, msg)
+    call assert_true(ok .and. trim(inv_ddt%doc_type) == 'TD24', 'Conversione DDT in Fattura Differita TD24')
+
+    ! Test generatore nativo PDF 1.4 senza librerie esterne
+    call generate_bilancio_pdf_bytes(st, pdf_doc, pdf_len)
+    call assert_true(pdf_len > 200_i32 .and. pdf_doc(1:8) == '%PDF-1.4' .and. index(pdf_doc, '%%EOF') > 0, &
+      'Generazione binaria nativa PDF-1.4 senza librerie esterne')
+
+    ! Test GDPR Art. 15/20 export e Art. 17 pseudonimizzazione
+    call gdpr_export_partner_json(st, 'p-cli-3', gdpr_json, ok, msg)
+    call assert_true(ok .and. index(gdpr_json, 'Art.15/20') > 0, 'Export portabilita GDPR Art. 15/20')
+    call gdpr_pseudonymize_partner(st, 'p-cli-3', ok, msg)
+    call assert_true(ok .and. st%partners(6)%anonymized_gdpr .and. len_trim(st%partners(6)%email) == 0, &
+      'Pseudonimizzazione GDPR Art. 17 conservando storico contabile')
+  end subroutine test_sdi_ddt_pdf_and_gdpr
 
 end program acg_test_suite

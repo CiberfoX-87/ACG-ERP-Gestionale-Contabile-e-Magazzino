@@ -26,6 +26,7 @@ COMMON_F90  := common/acg_kinds.f90 \
                common/acg_crypto.f90 \
                common/acg_seed.f90 \
                common/acg_engine.f90 \
+               common/acg_sdi_ddt_pdf.f90 \
                common/acg_protocol.f90
 
 SERVER_MODS := server/acg_audit.f90 \

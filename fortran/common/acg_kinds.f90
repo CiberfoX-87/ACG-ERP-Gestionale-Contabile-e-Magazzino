@@ -22,7 +22,7 @@ module acg_kinds
   integer(i32), parameter :: MAX_ADMIN_LOGIN_ATTEMPTS = 5_i32
 
   character(len=*), parameter :: REFERENCE_TODAY = '2026-11-19'
-  character(len=*), parameter :: ACG_VERSION     = '3.0.0-fortran'
+  character(len=*), parameter :: ACG_VERSION     = '3.1.0-fortran'
 
 #ifdef _WIN32
   character(len=*), parameter :: DEFAULT_SOCKET_ADDR = 'tcp://127.0.0.1:9443'
