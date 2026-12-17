@@ -103,10 +103,9 @@ fn run_event_loop(
         terminal.draw(|frame| ui::render(frame, app))?;
 
         if event::poll(Duration::from_millis(200))? {
-            if let Event::Key(key) = event::read()? {
-                if key.kind == KeyEventKind::Press {
-                    app.handle_key(key);
-                }
+            match event::read()? {
+                Event::Key(key) if key.kind == KeyEventKind::Press => app.handle_key(key),
+                _ => {}
             }
         }
     }

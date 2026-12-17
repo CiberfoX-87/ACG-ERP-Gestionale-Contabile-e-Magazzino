@@ -12,6 +12,9 @@ use crate::config::{sanitize_pdl_identifier, PdlConfig};
 pub enum ScreenId {
     SignOn,
     Menu,
+    MenuContabilita,
+    MenuMagazzino,
+    MenuSistema,
     PrimaNota,
     NuovaScrittura,
     PianoConti,
@@ -28,6 +31,9 @@ impl ScreenId {
         match self {
             ScreenId::SignOn => "SIGNON",
             ScreenId::Menu => "ACG000M",
+            ScreenId::MenuContabilita => "ACG010M",
+            ScreenId::MenuMagazzino => "MAG020M",
+            ScreenId::MenuSistema => "SYS040M",
             ScreenId::PrimaNota => "ACG101R",
             ScreenId::NuovaScrittura => "ACG102R",
             ScreenId::PianoConti => "ACG201R",
@@ -44,6 +50,9 @@ impl ScreenId {
         match self {
             ScreenId::SignOn => "CONNESSIONE POSTAZIONE DI LAVORO (PDL) — SIGN ON",
             ScreenId::Menu => "MENU PRINCIPALE CONTABILITÀ E MAGAZZINO",
+            ScreenId::MenuContabilita => "SOTTOMENU CONTABILITÀ, PRIMA NOTA E BILANCIO",
+            ScreenId::MenuMagazzino => "SOTTOMENU MAGAZZINO, MOVIMENTI E PARTNER SDI",
+            ScreenId::MenuSistema => "SOTTOMENU SISTEMA, ARCHIVI E SESSIONE PDL",
             ScreenId::PrimaNota => "GESTIONE PRIMA NOTA E PARTITA DOPPIA",
             ScreenId::NuovaScrittura => "IMMISSIONE SCRITTURA CONTABILE IVA",
             ScreenId::PianoConti => "PIANO DEI CONTI E SALDI CONTABILI",
@@ -54,6 +63,121 @@ impl ScreenId {
             ScreenId::NuovoPartner => "INSERIMENTO NUOVO FORNITORE / CLIENTE",
             ScreenId::Scadenzario => "SCADENZARIO CLIENTI E FORNITORI",
         }
+    }
+
+    pub fn is_menu_screen(&self) -> bool {
+        matches!(
+            self,
+            ScreenId::Menu
+                | ScreenId::MenuContabilita
+                | ScreenId::MenuMagazzino
+                | ScreenId::MenuSistema
+        )
+    }
+}
+
+/// Descrittore di singola voce selezionabile in un menu (massimo 4 voci per schermata).
+#[derive(Debug, Clone, Copy)]
+pub struct PdlMenuEntry {
+    pub num: &'static str,
+    pub label: &'static str,
+    pub cmd: &'static str,
+}
+
+pub const MAX_PDL_MENU_ITEMS: usize = 4;
+
+/// Restituisce le voci (rigorosamente <= 4) della schermata menu attiva.
+pub fn pdl_menu_entries(screen: ScreenId) -> &'static [PdlMenuEntry] {
+    match screen {
+        ScreenId::Menu => &[
+            PdlMenuEntry {
+                num: "1",
+                label: "Contabilità, Prima Nota e Bilancio...",
+                cmd: "[MNUCONT]",
+            },
+            PdlMenuEntry {
+                num: "2",
+                label: "Magazzino, Movimenti e Partner...",
+                cmd: "[MNUMAG]",
+            },
+            PdlMenuEntry {
+                num: "3",
+                label: "Scadenzario Clienti e Fornitori",
+                cmd: "[WRKSCA]",
+            },
+            PdlMenuEntry {
+                num: "4",
+                label: "Sistema, Archivi e Sessione PDL...",
+                cmd: "[MNUSYS]",
+            },
+        ],
+        ScreenId::MenuContabilita => &[
+            PdlMenuEntry {
+                num: "1",
+                label: "Gestione Prima Nota e Partita Doppia",
+                cmd: "[WRKPNT]",
+            },
+            PdlMenuEntry {
+                num: "2",
+                label: "Immissione Rapida Scrittura Contabile",
+                cmd: "[ADDJRN]",
+            },
+            PdlMenuEntry {
+                num: "3",
+                label: "Piano dei Conti e Saldi Contabili",
+                cmd: "[DSPPDC]",
+            },
+            PdlMenuEntry {
+                num: "4",
+                label: "Bilancio CEE (Art. 2424/2425) e IVA",
+                cmd: "[DSPBIL]",
+            },
+        ],
+        ScreenId::MenuMagazzino => &[
+            PdlMenuEntry {
+                num: "1",
+                label: "Gestione Magazzino e Giacenze OIC 13",
+                cmd: "[WRKMAG]",
+            },
+            PdlMenuEntry {
+                num: "2",
+                label: "Movimenti Magazzino Carico / Scarico",
+                cmd: "[WRKMOV]",
+            },
+            PdlMenuEntry {
+                num: "3",
+                label: "Anagrafica Fornitori e Clienti (SDI)",
+                cmd: "[WRKFOR]",
+            },
+            PdlMenuEntry {
+                num: "4",
+                label: "Nuovo Soggetto Fornitore / Cliente",
+                cmd: "[ADDPAR]",
+            },
+        ],
+        ScreenId::MenuSistema => &[
+            PdlMenuEntry {
+                num: "1",
+                label: "Sincronizza Archivi da Server Socket",
+                cmd: "[REFRESH]",
+            },
+            PdlMenuEntry {
+                num: "2",
+                label: "Ripristina Archivi Iniziali Server",
+                cmd: "[RSTLIB]",
+            },
+            PdlMenuEntry {
+                num: "3",
+                label: "Configurazione Socket IPC / Sign-On",
+                cmd: "[SIGNON]",
+            },
+            PdlMenuEntry {
+                num: "4",
+                label: "Disconnetti Sessione PDL",
+                cmd: "[SIGNOFF]",
+            },
+        ],
+        _ => &[],
     }
 }
 
@@ -414,6 +538,9 @@ impl App {
     }
 
     fn current_table_len(&self) -> usize {
+        if self.screen.is_menu_screen() {
+            return pdl_menu_entries(self.screen).len();
+        }
         let Some(state) = self.state.as_ref() else {
             return 0;
         };
@@ -533,22 +660,20 @@ impl App {
                     };
                 }
                 5 if c == ' ' => {
-                    if let Some(state) = self.state.as_ref() {
-                        if !state.partners.is_empty() {
-                            self.journal_form.partner_idx =
-                                (self.journal_form.partner_idx + 1) % state.partners.len();
-                        }
+                    if let Some(state) = self.state.as_ref().filter(|s| !s.partners.is_empty()) {
+                        self.journal_form.partner_idx =
+                            (self.journal_form.partner_idx + 1) % state.partners.len();
                     }
                 }
                 _ => {}
             },
             ScreenId::MovimentoMagazzino => match self.movement_form.active_field {
                 0 if c == ' ' => {
-                    if let Some(state) = self.state.as_ref() {
-                        if !state.warehouse_items.is_empty() {
-                            self.movement_form.item_idx =
-                                (self.movement_form.item_idx + 1) % state.warehouse_items.len();
-                        }
+                    if let Some(state) =
+                        self.state.as_ref().filter(|s| !s.warehouse_items.is_empty())
+                    {
+                        self.movement_form.item_idx =
+                            (self.movement_form.item_idx + 1) % state.warehouse_items.len();
                     }
                 }
                 1 if c == ' ' => self.movement_form.is_load = !self.movement_form.is_load,
@@ -583,6 +708,11 @@ impl App {
             let cmd = self.command_input.trim().to_uppercase();
             self.command_input.clear();
             self.execute_command(&cmd);
+            return;
+        }
+        if self.screen.is_menu_screen() {
+            let num = (self.selected_row + 1).to_string();
+            self.execute_command(&num);
             return;
         }
         if self.screen == ScreenId::Scadenzario {
@@ -644,21 +774,85 @@ impl App {
     }
 
     pub fn execute_command(&mut self, cmd: &str) {
+        // Risoluzione opzione numerica 1..4 contestuale al menu o sottomenu attivo
+        if self.screen.is_menu_screen() && matches!(cmd, "1" | "2" | "3" | "4") {
+            match (self.screen, cmd) {
+                (ScreenId::Menu, "1") => self.navigate(ScreenId::MenuContabilita),
+                (ScreenId::Menu, "2") => self.navigate(ScreenId::MenuMagazzino),
+                (ScreenId::Menu, "3") => self.navigate(ScreenId::Scadenzario),
+                (ScreenId::Menu, "4") => self.navigate(ScreenId::MenuSistema),
+
+                (ScreenId::MenuContabilita, "1") => self.navigate(ScreenId::PrimaNota),
+                (ScreenId::MenuContabilita, "2") => {
+                    self.journal_form = JournalForm::default();
+                    self.navigate(ScreenId::NuovaScrittura);
+                }
+                (ScreenId::MenuContabilita, "3") => self.navigate(ScreenId::PianoConti),
+                (ScreenId::MenuContabilita, "4") => self.navigate(ScreenId::BilancioIva),
+
+                (ScreenId::MenuMagazzino, "1") => self.navigate(ScreenId::Magazzino),
+                (ScreenId::MenuMagazzino, "2") => {
+                    self.movement_form = MovementForm::default();
+                    self.navigate(ScreenId::MovimentoMagazzino);
+                }
+                (ScreenId::MenuMagazzino, "3") => self.navigate(ScreenId::FornitoriClienti),
+                (ScreenId::MenuMagazzino, "4") => {
+                    self.partner_form = PartnerForm::default();
+                    self.navigate(ScreenId::NuovoPartner);
+                }
+
+                (ScreenId::MenuSistema, "1") => match self.client.fetch_state() {
+                    Ok(resp) => self.apply_response(resp),
+                    Err(e) => self.set_error(e),
+                },
+                (ScreenId::MenuSistema, "2") => match self.client.reset_system() {
+                    Ok(resp) => self.apply_response(resp),
+                    Err(e) => self.set_error(e),
+                },
+                (ScreenId::MenuSistema, "3") => {
+                    self.signon_form = SignOnForm::from_config(self.client.config());
+                    self.navigate(ScreenId::SignOn);
+                }
+                (ScreenId::MenuSistema, "4") => {
+                    self.state = None;
+                    self.history.clear();
+                    self.signon_form = SignOnForm::from_config(self.client.config());
+                    self.screen = ScreenId::SignOn;
+                    self.set_ok("CPC1090: Sessione PDL disconnessa dal server.");
+                }
+                _ => self.set_error(format!(
+                    "CPF0006: Opzione '{cmd}' non valida nel menu attivo."
+                )),
+            }
+            return;
+        }
+
         match cmd {
-            "1" | "WRKPNT" => self.navigate(ScreenId::PrimaNota),
-            "2" | "ADDJRN" => {
+            "MNUCONT" | "GO CONTAB" => self.navigate(ScreenId::MenuContabilita),
+            "MNUMAG" | "GO MAGAZ" => self.navigate(ScreenId::MenuMagazzino),
+            "MNUSYS" | "GO SISTEM" => self.navigate(ScreenId::MenuSistema),
+            "WRKPNT" => self.navigate(ScreenId::PrimaNota),
+            "ADDJRN" => {
                 self.journal_form = JournalForm::default();
                 self.navigate(ScreenId::NuovaScrittura);
             }
-            "3" | "DSPPDC" => self.navigate(ScreenId::PianoConti),
-            "4" | "DSPBIL" => self.navigate(ScreenId::BilancioIva),
-            "5" | "WRKMAG" => self.navigate(ScreenId::Magazzino),
-            "6" | "WRKMOV" => {
+            "DSPPDC" => self.navigate(ScreenId::PianoConti),
+            "DSPBIL" => self.navigate(ScreenId::BilancioIva),
+            "WRKMAG" => self.navigate(ScreenId::Magazzino),
+            "WRKMOV" => {
                 self.movement_form = MovementForm::default();
                 self.navigate(ScreenId::MovimentoMagazzino);
             }
-            "7" | "WRKFOR" => self.navigate(ScreenId::FornitoriClienti),
-            "8" | "WRKSCA" => self.navigate(ScreenId::Scadenzario),
+            "WRKFOR" => self.navigate(ScreenId::FornitoriClienti),
+            "ADDPAR" => {
+                self.partner_form = PartnerForm::default();
+                self.navigate(ScreenId::NuovoPartner);
+            }
+            "WRKSCA" => self.navigate(ScreenId::Scadenzario),
+            "REFRESH" => match self.client.fetch_state() {
+                Ok(resp) => self.apply_response(resp),
+                Err(e) => self.set_error(e),
+            },
             "SIGNON" | "PDL" => {
                 self.signon_form = SignOnForm::from_config(self.client.config());
                 self.navigate(ScreenId::SignOn);
@@ -666,6 +860,7 @@ impl App {
             "GO MAIN" | "MAIN" | "MENU" => {
                 self.history.clear();
                 self.screen = ScreenId::Menu;
+                self.selected_row = 0;
             }
             "90" | "RSTLIB" => match self.client.reset_system() {
                 Ok(resp) => self.apply_response(resp),
@@ -681,7 +876,9 @@ impl App {
             "QUIT" | "EXIT" | "99" => {
                 self.should_quit = true;
             }
-            _ => self.set_error(format!("CPF0006: Comando o opzione '{cmd}' non valido.")),
+            _ => self.set_error(format!(
+                "CPF0006: Comando '{cmd}' non valido. Usare 1-4 o WRKPNT/WRKMAG/WRKSCA/GO MAIN."
+            )),
         }
     }
 
@@ -869,6 +1066,29 @@ impl App {
         match self.client.settle_schedule(&id, REFERENCE_TODAY) {
             Ok(resp) => self.apply_response(resp),
             Err(e) => self.set_error(e),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_pdl_espone_massimo_quattro_voci_per_schermata() {
+        for screen in [
+            ScreenId::Menu,
+            ScreenId::MenuContabilita,
+            ScreenId::MenuMagazzino,
+            ScreenId::MenuSistema,
+        ] {
+            let entries = pdl_menu_entries(screen);
+            assert!(!entries.is_empty());
+            assert!(
+                entries.len() <= MAX_PDL_MENU_ITEMS,
+                "La schermata {:?} supera il limite di {MAX_PDL_MENU_ITEMS} voci",
+                screen
+            );
         }
     }
 }

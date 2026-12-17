@@ -9,57 +9,32 @@ import {
 } from '../utils/accountingEngine';
 import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
 import { REFERENCE_TODAY } from '../data/seedData';
+import {
+  ErpRoute,
+  MenuId,
+  MenuItemDef,
+  getMenuBreadcrumb,
+  getMenuNode,
+} from '../utils/menuTree';
 
-export type ErpRoute =
-  | 'MENU'
-  | 'PRIMA_NOTA'
-  | 'NUOVA_SCRITTURA'
-  | 'PIANO_CONTI'
-  | 'BILANCIO_IVA'
-  | 'MAGAZZINO'
-  | 'MOVIMENTO_MAG'
-  | 'FORNITORI'
-  | 'SCADENZARIO'
-  | 'FATTURE_SDI'
-  | 'DDT'
-  | 'PERSONALIZZAZIONE'
-  | 'IMPORT_CSV'
-  | 'LOG_AUDIT'
-  | 'EMAIL'
-  | 'REST_API'
-  | 'SIM_RICAMBI'
-  | 'NIS2_GDPR';
+export type { ErpRoute };
 
 interface MenuScreenProps {
   state: AccountingState;
-  onSelectRoute: (route: ErpRoute) => void;
-  onResetArchives: () => void;
+  activeMenuId: MenuId;
+  adminUnlocked: boolean;
+  onActivateOption: (item: MenuItemDef) => void;
+  onNavigateSubmenu: (menuId: MenuId) => void;
+  onGoBackSubmenu: () => void;
 }
-
-const MENU_OPTIONS: { num: string; label: string; cmd: string; route: ErpRoute }[] = [
-  { num: '1', label: 'Gestione Prima Nota e Partita Doppia', cmd: 'WRKPNT', route: 'PRIMA_NOTA' },
-  { num: '2', label: 'Immissione Rapida Scrittura Contabile', cmd: 'ADDJRN', route: 'NUOVA_SCRITTURA' },
-  { num: '3', label: 'Piano dei Conti e Saldi Contabili', cmd: 'DSPPDC', route: 'PIANO_CONTI' },
-  { num: '4', label: 'Bilancio CEE (Art. 2424/2425) e IVA', cmd: 'DSPBIL', route: 'BILANCIO_IVA' },
-  { num: '5', label: 'Gestione Magazzino e Giacenze OIC 13', cmd: 'WRKMAG', route: 'MAGAZZINO' },
-  { num: '6', label: 'Movimenti Magazzino Carico / Scarico', cmd: 'WRKMOV', route: 'MOVIMENTO_MAG' },
-  { num: '7', label: 'Anagrafica Fornitori e Clienti (SDI)', cmd: 'WRKFOR', route: 'FORNITORI' },
-  { num: '8', label: 'Scadenzario Clienti e Fornitori', cmd: 'WRKSCA', route: 'SCADENZARIO' },
-  { num: '9', label: 'Fatturazione Elettronica SDI, Reverse Charge & Cortesia PDF', cmd: 'WRKSDI', route: 'FATTURE_SDI' },
-  { num: '10', label: 'Documenti di Trasporto (DDT ex D.P.R. 472/96) & PDF', cmd: 'WRKDDT', route: 'DDT' },
-  { num: '11', label: 'Motore di Personalizzazione Ditta, Terminale & PDF', cmd: 'WRKCFG', route: 'PERSONALIZZAZIONE' },
-  { num: '12', label: 'Importazione Batch File CSV (Magazzino, Partner, Scadenze)', cmd: 'CPYFRMIMPF', route: 'IMPORT_CSV' },
-  { num: '13', label: 'Log Applicativo & Amministratori di Sistema (SHA3-512)', cmd: 'WRKLOG', route: 'LOG_AUDIT' },
-  { num: '14', label: 'Comunicazioni Email Aziendali (SMTP TLS / OAuth2)', cmd: 'WRKMAIL', route: 'EMAIL' },
-  { num: '15', label: 'Integrazione REST API Esterna Prezzi & Codici Articoli', cmd: 'WRKREST', route: 'REST_API' },
-  { num: '16', label: 'Simulazione Azienda Autoricambi Italia & OEM', cmd: 'SIMAUTO', route: 'SIM_RICAMBI' },
-  { num: '17', label: 'Conformità NIS2, GDPR (UE 2016/679) & Crittografia PQC', cmd: 'NIS2', route: 'NIS2_GDPR' },
-];
 
 export const MenuScreen: React.FC<MenuScreenProps> = ({
   state,
-  onSelectRoute,
-  onResetArchives,
+  activeMenuId,
+  adminUnlocked,
+  onActivateOption,
+  onNavigateSubmenu,
+  onGoBackSubmenu,
 }) => {
   const balances = computeAccountBalances(state.accounts, state.journalEntries);
   const cash = balances.find((b) => b.account.code === '1010')?.balance ?? 0;
@@ -69,43 +44,78 @@ export const MenuScreen: React.FC<MenuScreenProps> = ({
   const warehouse = computeWarehouseValuation(state.warehouseItems);
   const schedule = computeScheduleSummary(state.scheduleItems, REFERENCE_TODAY);
 
+  const activeNode = getMenuNode(activeMenuId);
+  const breadcrumb = getMenuBreadcrumb(activeMenuId);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left: Classic ACG ERP Numbered Menu */}
+      {/* Sinistra: Menu gerarchico ACG ERP (massimo 4 voci selezionabili a video) */}
       <section className="lg:col-span-7 space-y-4">
-        <div className="text-[#22d3ee] font-semibold">
-          Selezionare una delle seguenti opzioni (o digitare il comando nella riga ===&gt;):
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#166534] pb-2">
+          <div className="text-xs text-[#22c55e] flex flex-wrap items-center gap-1.5">
+            <span>Percorso:</span>
+            {breadcrumb.map((node, idx) => (
+              <React.Fragment key={node.id}>
+                {idx > 0 && <span className="text-[#166534]">&gt;</span>}
+                <button
+                  type="button"
+                  onClick={() => onNavigateSubmenu(node.id)}
+                  className={`hover:underline ${
+                    node.id === activeMenuId
+                      ? 'text-[#fde047] font-semibold'
+                      : 'text-[#4ade80]'
+                  }`}
+                >
+                  {node.shortLabel}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+
+          {activeNode.parentId && (
+            <button
+              type="button"
+              onClick={onGoBackSubmenu}
+              className="px-2.5 py-0.5 border border-[#166534] text-xs text-[#22d3ee] hover:border-[#fde047] hover:text-[#fde047] transition-colors"
+            >
+              F12 = Sottomenu precedente
+            </button>
+          )}
         </div>
 
-        <div className="space-y-1.5 pl-1">
-          {MENU_OPTIONS.map((opt) => (
+        <div className="text-[#22d3ee] font-semibold">
+          Selezionare una delle opzioni (1-{activeNode.items.length}) o digitare un comando diretto nella riga ===&gt;:
+        </div>
+
+        <div className="space-y-2 pl-1">
+          {activeNode.items.map((opt) => (
             <button
-              key={opt.num}
+              key={`${activeNode.id}-${opt.num}`}
               type="button"
-              onClick={() => onSelectRoute(opt.route)}
-              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-[#0d2211] focus-visible:bg-[#0d2211] focus-visible:outline-1 focus-visible:outline-[#fde047] transition-colors group"
+              onClick={() => onActivateOption(opt)}
+              data-menu-option={opt.num}
+              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 border text-left transition-colors group ${
+                opt.adminOnly
+                  ? 'border-[#3f2e09] hover:border-[#facc15] hover:bg-[#1a1405]'
+                  : 'border-[#14532d] hover:border-[#22d3ee] hover:bg-[#0d2211]'
+              } focus-visible:outline-1 focus-visible:outline-[#fde047]`}
             >
-              <span className="text-[#4ade80] group-hover:text-[#fde047]">
+              <span
+                className={
+                  opt.adminOnly
+                    ? 'text-[#facc15] group-hover:text-[#fef08a]'
+                    : 'text-[#4ade80] group-hover:text-[#fde047]'
+                }
+              >
                 <span className="inline-block w-7 text-[#f0fdf4] font-bold">{opt.num}.</span>
                 <span>{opt.label}</span>
               </span>
-              <span className="text-xs text-[#22c55e] shrink-0">[{opt.cmd}]</span>
+              <span className="text-xs text-[#22c55e] shrink-0">
+                [{opt.cmd}]
+                {opt.adminOnly && !adminUnlocked ? ' · ADMIN' : ''}
+              </span>
             </button>
           ))}
-
-          <div className="pt-3 border-t border-[#14532d]">
-            <button
-              type="button"
-              onClick={onResetArchives}
-              className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-[#0d2211] transition-colors group"
-            >
-              <span className="text-[#facc15] group-hover:text-[#fef08a]">
-                <span className="inline-block w-7 font-bold">90.</span>
-                <span>Ripristina Archivi Server ai Dati Iniziali</span>
-              </span>
-              <span className="text-xs text-[#ca8a04] shrink-0">[RSTLIB]</span>
-            </button>
-          </div>
         </div>
 
         <div className="pt-2 text-xs text-[#22c55e] space-y-1">
@@ -117,6 +127,9 @@ export const MenuScreen: React.FC<MenuScreenProps> = ({
           </div>
           <div>
             Sede legale: <span className="text-[#bbf7d0]">{state.company.indirizzo}</span>
+          </div>
+          <div className="text-[#16a34a]">
+            Comandi rapidi sempre attivi su riga <code>===&gt;</code>: WRKPNT, WRKMAG, WRKSDI, WRKCFG, WRKLOG, WRKMAIL, WRKREST, SIMAUTO, NIS2, GO MAIN.
           </div>
         </div>
       </section>

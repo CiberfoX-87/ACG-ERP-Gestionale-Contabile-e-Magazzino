@@ -160,10 +160,8 @@ pub fn compute_liquidazione_iva(entries: &[JournalEntry], period_ym: Option<&str
     let mut iva_credito = 0.0;
 
     for entry in entries {
-        if let Some(ym) = period_ym {
-            if !entry.date.starts_with(ym) {
-                continue;
-            }
+        if period_ym.is_some_and(|ym| !entry.date.starts_with(ym)) {
+            continue;
         }
         for line in &entry.lines {
             if line.account_code == "2150" {

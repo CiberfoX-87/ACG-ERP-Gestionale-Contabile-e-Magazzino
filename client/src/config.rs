@@ -114,36 +114,38 @@ impl PdlConfig {
             candidate_config_paths()
         };
 
-        for path in search_paths {
-            if path.exists() {
-                if let Ok(raw) = fs::read_to_string(&path) {
-                    if let Ok(parsed) = toml::from_str::<PdlConfig>(&raw) {
-                        cfg = parsed;
-                        break;
-                    }
-                }
-            }
+        if let Some(parsed) = search_paths
+            .into_iter()
+            .filter(|p| p.exists())
+            .filter_map(|p| fs::read_to_string(p).ok())
+            .find_map(|raw| toml::from_str::<PdlConfig>(&raw).ok())
+        {
+            cfg = parsed;
         }
 
-        if let Ok(v) = std::env::var("ACG_SOCKET_ADDR") {
-            if !v.trim().is_empty() {
-                cfg.socket_addr = v;
-            }
+        if let Some(v) = std::env::var("ACG_SOCKET_ADDR")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+        {
+            cfg.socket_addr = v;
         }
-        if let Ok(v) = std::env::var("ACG_WORKSTATION") {
-            if !v.trim().is_empty() {
-                cfg.workstation_id = v;
-            }
+        if let Some(v) = std::env::var("ACG_WORKSTATION")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+        {
+            cfg.workstation_id = v;
         }
-        if let Ok(v) = std::env::var("ACG_USER") {
-            if !v.trim().is_empty() {
-                cfg.user_id = v;
-            }
+        if let Some(v) = std::env::var("ACG_USER")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+        {
+            cfg.user_id = v;
         }
-        if let Ok(v) = std::env::var("ACG_PDL_TOKEN") {
-            if !v.trim().is_empty() {
-                cfg.auth_token = Some(v);
-            }
+        if let Some(v) = std::env::var("ACG_PDL_TOKEN")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+        {
+            cfg.auth_token = Some(v);
         }
 
         if let Some(s) = overrides.socket {
@@ -224,8 +226,10 @@ mod tests {
 
     #[test]
     fn rifiuta_url_web_nella_configurazione_socket() {
-        let mut cfg = PdlConfig::default();
-        cfg.socket_addr = "https://127.0.0.1:8443".into();
+        let mut cfg = PdlConfig {
+            socket_addr: "https://127.0.0.1:8443".into(),
+            ..PdlConfig::default()
+        };
         assert!(cfg.validate().is_err());
 
         cfg.socket_addr = "tcp://127.0.0.1:9443".into();

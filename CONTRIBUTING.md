@@ -75,6 +75,8 @@ Tipi principali:
 ---
 
 ## 3. Verifiche Prima della Pull Request
-1. `cd rust-server && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-2. `cd client && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
-3. Verificare che nessun server HTTP (`axum`, `reqwest`, `tower-http`) sia stato reintrodotto nei crate Rust.
+1. `bun install --frozen-lockfile && bun audit && npm run lint && npm test && npm run build && npm run build:server`
+2. `diff -ru rust-server/crates/shared client/crates/shared` (deve restituire 0 differenze)
+3. `cd rust-server && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+4. `cd client && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace`
+5. Verificare che nessun server HTTP (`axum`, `reqwest`, `tower-http`) sia stato reintrodotto nei crate Rust e che ogni schermata menu esponga al massimo 4 voci selezionabili.

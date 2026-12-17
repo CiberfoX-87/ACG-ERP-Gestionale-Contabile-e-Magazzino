@@ -104,7 +104,8 @@ export const FunctionKeyHelpModal: React.FC<FunctionKeyHelpModalProps> = ({
           </div>
 
           <div className="border-t border-[#166534] pt-3 text-xs text-[#22c55e]">
-            Comandi rapidi digitabili nella riga <code>===&gt;</code>: <code>1–17</code>,{' '}
+            Comandi rapidi digitabili nella riga <code>===&gt;</code>: <code>1–4</code> (contestuali al sottomenu),{' '}
+            <code>GO CONTAB</code>, <code>GO MAGAZ</code>, <code>GO INTEG</code>, <code>GO SISTEM</code>,{' '}
             <code>WRKPNT</code>, <code>WRKMAG</code>, <code>WRKSDI</code>, <code>WRKDDT</code>,{' '}
             <code>WRKCFG</code>, <code>CPYFRMIMPF</code>, <code>WRKLOG</code>, <code>WRKMAIL</code>,{' '}
             <code>WRKREST</code>, <code>SIMAUTO</code>, <code>NIS2</code>, <code>GDPR</code>,{' '}

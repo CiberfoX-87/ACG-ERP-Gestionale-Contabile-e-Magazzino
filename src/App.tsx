@@ -23,6 +23,13 @@ import { useBarcodeScanner } from './hooks/useBarcodeScanner';
 import { findWarehouseItemByScan, playScannerBeep } from './utils/barcodeSupport';
 import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from './data/autoPartsScenario';
 import type { CsvImportTarget } from './utils/csvEngine';
+import {
+  MenuId,
+  MenuItemDef,
+  getMenuNode,
+  resolveMenuOption,
+  resolveSubmenuCommand,
+} from './utils/menuTree';
 
 const ROUTE_META: Record<ErpRoute, { pgm: string; title: string }> = {
   MENU: { pgm: 'ACG000M', title: 'MENU PRINCIPALE CONTABILITÀ E MAGAZZINO' },
@@ -100,6 +107,7 @@ export default function App() {
   } = useErpClient();
 
   const [route, setRoute] = useState<ErpRoute>('MENU');
+  const [activeMenuId, setActiveMenuId] = useState<MenuId>('MAIN');
   const [routeHistory, setRouteHistory] = useState<ErpRoute[]>([]);
   const [warehouseMode, setWarehouseMode] = useState<WarehouseSubMode>('GIACENZE');
   const [warehouseInitialSearch, setWarehouseInitialSearch] = useState('');
@@ -108,21 +116,34 @@ export default function App() {
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
 
-  const navigateTo = useCallback(
-    (next: ErpRoute) => {
-      setRoute((prev) => {
-        if (prev !== next) {
-          setRouteHistory((h) => [...h.slice(-15), prev]);
-        }
-        return next;
-      });
-      if (next === 'MAGAZZINO') setWarehouseMode('GIACENZE');
-      if (next === 'MOVIMENTO_MAG') setWarehouseMode('REGISTRA_MOVIMENTO');
-    },
-    []
-  );
+  const navigateTo = useCallback((next: ErpRoute) => {
+    setRoute((prev) => {
+      if (prev !== next) {
+        setRouteHistory((h) => [...h.slice(-15), prev]);
+      }
+      return next;
+    });
+    if (next === 'MAGAZZINO') setWarehouseMode('GIACENZE');
+    if (next === 'MOVIMENTO_MAG') setWarehouseMode('REGISTRA_MOVIMENTO');
+  }, []);
+
+  const openMenuId = useCallback((menuId: MenuId) => {
+    setActiveMenuId(menuId);
+    setRoute('MENU');
+  }, []);
+
+  const goBackSubmenu = useCallback(() => {
+    const parent = getMenuNode(activeMenuId).parentId;
+    if (parent) {
+      setActiveMenuId(parent);
+    }
+  }, [activeMenuId]);
 
   const goBack = useCallback(() => {
+    if (route === 'MENU') {
+      goBackSubmenu();
+      return;
+    }
     if (route === 'NUOVA_SCRITTURA') {
       navigateTo('PRIMA_NOTA');
       return;
@@ -141,7 +162,7 @@ export default function App() {
       setRoute(prev);
       return h.slice(0, -1);
     });
-  }, [route, warehouseMode, navigateTo]);
+  }, [route, warehouseMode, navigateTo, goBackSubmenu]);
 
   useEffect(() => {
     if (!helpModalOpen) return;
@@ -188,36 +209,87 @@ export default function App() {
     },
   });
 
+  const activateMenuOption = useCallback(
+    (item: MenuItemDef) => {
+      if (item.action.kind === 'SUBMENU') {
+        openMenuId(item.action.targetMenu);
+        return;
+      }
+      if (item.action.kind === 'ROUTE') {
+        navigateTo(item.action.targetRoute);
+        return;
+      }
+      switch (item.action.command) {
+        case 'BARCODE':
+          setBarcodeModalOpen(true);
+          break;
+        case 'REFRESH':
+          refreshFromServer();
+          break;
+        case 'RSTLIB':
+          resetServerDatabase();
+          break;
+        case 'HELP':
+          setHelpModalOpen(true);
+          break;
+      }
+    },
+    [navigateTo, openMenuId, refreshFromServer, resetServerDatabase]
+  );
+
   const handleCommand = useCallback(
     (raw: string) => {
       const cmd = raw.trim().toUpperCase();
-      if (cmd === '1' || cmd === 'WRKPNT') return navigateTo('PRIMA_NOTA');
-      if (cmd === '2' || cmd === 'ADDJRN') return navigateTo('NUOVA_SCRITTURA');
-      if (cmd === '3' || cmd === 'DSPPDC') return navigateTo('PIANO_CONTI');
-      if (cmd === '4' || cmd === 'DSPBIL') return navigateTo('BILANCIO_IVA');
-      if (cmd === '5' || cmd === 'WRKMAG') return navigateTo('MAGAZZINO');
-      if (cmd === '6' || cmd === 'WRKMOV') return navigateTo('MOVIMENTO_MAG');
-      if (cmd === '7' || cmd === 'WRKFOR') return navigateTo('FORNITORI');
-      if (cmd === '8' || cmd === 'WRKSCA') return navigateTo('SCADENZARIO');
-      if (cmd === '9' || cmd === 'WRKSDI' || cmd === 'WRKFATT') return navigateTo('FATTURE_SDI');
-      if (cmd === '10' || cmd === 'WRKDDT') return navigateTo('DDT');
-      if (cmd === '11' || cmd === 'WRKCFG' || cmd === 'CUSTOM') return navigateTo('PERSONALIZZAZIONE');
-      if (cmd === '12' || cmd === 'CPYFRMIMPF' || cmd === 'WRKIMP' || cmd === 'IMPCSV') {
+
+      if (route === 'MENU' && ['1', '2', '3', '4'].includes(cmd)) {
+        const opt = resolveMenuOption(activeMenuId, cmd);
+        if (opt) {
+          activateMenuOption(opt);
+          return;
+        }
+        setMessage({
+          type: 'error',
+          text: `CPF0006: Opzione "${cmd}" non presente nel menu corrente ${getMenuNode(activeMenuId).pgmId}.`,
+        });
+        return;
+      }
+
+      const targetSubmenu = resolveSubmenuCommand(cmd);
+      if (targetSubmenu) {
+        if (targetSubmenu === 'MAIN') {
+          setRouteHistory([]);
+        }
+        openMenuId(targetSubmenu);
+        return;
+      }
+
+      if (cmd === 'WRKPNT') return navigateTo('PRIMA_NOTA');
+      if (cmd === 'ADDJRN') return navigateTo('NUOVA_SCRITTURA');
+      if (cmd === 'DSPPDC') return navigateTo('PIANO_CONTI');
+      if (cmd === 'DSPBIL') return navigateTo('BILANCIO_IVA');
+      if (cmd === 'WRKMAG') return navigateTo('MAGAZZINO');
+      if (cmd === 'WRKMOV') return navigateTo('MOVIMENTO_MAG');
+      if (cmd === 'WRKFOR') return navigateTo('FORNITORI');
+      if (cmd === 'WRKSCA') return navigateTo('SCADENZARIO');
+      if (cmd === 'WRKSDI' || cmd === 'WRKFATT') return navigateTo('FATTURE_SDI');
+      if (cmd === 'WRKDDT') return navigateTo('DDT');
+      if (cmd === 'WRKCFG' || cmd === 'CUSTOM') return navigateTo('PERSONALIZZAZIONE');
+      if (cmd === 'CPYFRMIMPF' || cmd === 'WRKIMP' || cmd === 'IMPCSV') {
         return navigateTo('IMPORT_CSV');
       }
-      if (cmd === '13' || cmd === 'WRKLOG' || cmd === 'AUDIT' || cmd === 'LOG') {
+      if (cmd === 'WRKLOG' || cmd === 'AUDIT' || cmd === 'LOG') {
         return navigateTo('LOG_AUDIT');
       }
-      if (cmd === '14' || cmd === 'WRKMAIL' || cmd === 'MAIL' || cmd === 'SMTP') {
+      if (cmd === 'WRKMAIL' || cmd === 'MAIL' || cmd === 'SMTP') {
         return navigateTo('EMAIL');
       }
-      if (cmd === '15' || cmd === 'WRKREST' || cmd === 'REST' || cmd === 'API') {
+      if (cmd === 'WRKREST' || cmd === 'REST' || cmd === 'API') {
         return navigateTo('REST_API');
       }
-      if (cmd === '16' || cmd === 'SIMAUTO' || cmd === 'RICAMBI' || cmd === 'AUTOPARTS') {
+      if (cmd === 'SIMAUTO' || cmd === 'RICAMBI' || cmd === 'AUTOPARTS') {
         return navigateTo('SIM_RICAMBI');
       }
-      if (cmd === '17' || cmd === 'NIS2' || cmd === 'GDPR' || cmd === 'PQC' || cmd === 'CRYPTO') {
+      if (cmd === 'NIS2' || cmd === 'GDPR' || cmd === 'PQC' || cmd === 'CRYPTO') {
         return navigateTo('NIS2_GDPR');
       }
       if (cmd === 'BARCODE' || cmd === 'SCAN' || cmd === 'F8') {
@@ -232,11 +304,6 @@ export default function App() {
         resetServerDatabase();
         return;
       }
-      if (cmd === 'GO MAIN' || cmd === 'MENU' || cmd === '0') {
-        setRouteHistory([]);
-        setRoute('MENU');
-        return;
-      }
       if (cmd === 'F5' || cmd === 'REFRESH') {
         refreshFromServer();
         return;
@@ -244,10 +311,19 @@ export default function App() {
 
       setMessage({
         type: 'error',
-        text: `CPF0006: Comando o opzione "${cmd}" non riconosciuta. Usare 1-17, WRKPNT, WRKMAG, WRKLOG, WRKMAIL, WRKREST, SIMAUTO, NIS2, GDPR, PQC, BARCODE o GO MAIN.`,
+        text: `CPF0006: Comando o opzione "${cmd}" non riconosciuta. Usare 1-4 nel menu attivo oppure WRKPNT, WRKMAG, WRKCFG, GO CONTAB, GO MAGAZ, GO INTEG, GO SISTEM, GO MAIN.`,
       });
     },
-    [navigateTo, refreshFromServer, resetServerDatabase, setMessage]
+    [
+      route,
+      activeMenuId,
+      activateMenuOption,
+      openMenuId,
+      navigateTo,
+      refreshFromServer,
+      resetServerDatabase,
+      setMessage,
+    ]
   );
 
   const functionKeys: FunctionKeyDef[] = useMemo(() => {
@@ -264,13 +340,13 @@ export default function App() {
       },
     ];
 
-    if (route !== 'MENU') {
+    if (route !== 'MENU' || activeMenuId !== 'MAIN') {
       keys.push({
         key: 'F3',
         label: 'F3=Menu',
         onClick: () => {
           setRouteHistory([]);
-          setRoute('MENU');
+          openMenuId('MAIN');
         },
       });
     } else {
@@ -352,7 +428,7 @@ export default function App() {
       onClick: () => navigateTo('PERSONALIZZAZIONE'),
     });
 
-    if (route !== 'MENU') {
+    if (route !== 'MENU' || activeMenuId !== 'MAIN') {
       keys.push({
         key: 'F12',
         label: 'F12=Indietro',
@@ -367,7 +443,7 @@ export default function App() {
     }
 
     return keys;
-  }, [route, navigateTo, refreshFromServer, goBack]);
+  }, [route, activeMenuId, navigateTo, openMenuId, refreshFromServer, goBack]);
 
   if (!state) {
     return (
@@ -382,7 +458,11 @@ export default function App() {
     );
   }
 
-  const meta = ROUTE_META[route];
+  const activeMenuNode = getMenuNode(activeMenuId);
+  const meta =
+    route === 'MENU'
+      ? { pgm: activeMenuNode.pgmId, title: activeMenuNode.title }
+      : ROUTE_META[route];
 
   return (
     <>
@@ -401,8 +481,11 @@ export default function App() {
         {route === 'MENU' && (
           <MenuScreen
             state={state}
-            onSelectRoute={navigateTo}
-            onResetArchives={resetServerDatabase}
+            activeMenuId={activeMenuId}
+            adminUnlocked={adminUnlocked}
+            onActivateOption={activateMenuOption}
+            onNavigateSubmenu={openMenuId}
+            onGoBackSubmenu={goBackSubmenu}
           />
         )}
 

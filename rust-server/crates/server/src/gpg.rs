@@ -117,31 +117,29 @@ impl GpgCryptoService {
             .arg("--yes")
             .arg("--quiet");
 
-        if let Some(ref pass) = self.passphrase {
-            if !pass.is_empty() {
-                // Passphrase passata via stdin (--passphrase-fd 0), mai negli argomenti CLI;
-                // il ciphertext viene letto da file temporaneo 0600 rimosso subito dopo.
-                let tmp_path = std::env::temp_dir().join(format!("acg-gpg-{}.bin", Uuid::new_v4()));
-                let _tmp_guard = TempFileGuard(tmp_path.clone());
-                write_restricted_temp(&tmp_path, ciphertext).await?;
+        if let Some(pass) = self.passphrase.as_deref().filter(|p| !p.is_empty()) {
+            // Passphrase passata via stdin (--passphrase-fd 0), mai negli argomenti CLI;
+            // il ciphertext viene letto da file temporaneo 0600 rimosso subito dopo.
+            let tmp_path = std::env::temp_dir().join(format!("acg-gpg-{}.bin", Uuid::new_v4()));
+            let _tmp_guard = TempFileGuard(tmp_path.clone());
+            write_restricted_temp(&tmp_path, ciphertext).await?;
 
-                cmd.arg("--pinentry-mode")
-                    .arg("loopback")
-                    .arg("--passphrase-fd")
-                    .arg("0")
-                    .arg("--decrypt")
-                    .arg(&tmp_path)
-                    .stdin(Stdio::piped())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::piped());
+            cmd.arg("--pinentry-mode")
+                .arg("loopback")
+                .arg("--passphrase-fd")
+                .arg("0")
+                .arg("--decrypt")
+                .arg(&tmp_path)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped());
 
-                let mut child = cmd.spawn().map_err(|e| {
-                    ServerError::Gpg(format!("Impossibile avviare {}: {e}", self.gpg_binary))
-                })?;
+            let mut child = cmd.spawn().map_err(|e| {
+                ServerError::Gpg(format!("Impossibile avviare {}: {e}", self.gpg_binary))
+            })?;
 
-                let pass_line = format!("{pass}\n");
-                return run_piped_io(&mut child, pass_line.as_bytes(), "gpg --decrypt").await;
-            }
+            let pass_line = format!("{pass}\n");
+            return run_piped_io(&mut child, pass_line.as_bytes(), "gpg --decrypt").await;
         }
 
         cmd.arg("--decrypt")
@@ -166,7 +164,7 @@ impl Drop for TempFileGuard {
     }
 }
 
-async fn write_restricted_temp(path: &PathBuf, data: &[u8]) -> Result<(), ServerError> {
+async fn write_restricted_temp(path: &std::path::Path, data: &[u8]) -> Result<(), ServerError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;

@@ -55,18 +55,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
         .unwrap_or(false);
 
-    if let Some(ref token) = pdl_token {
-        if token.trim().len() < 16 {
+    match pdl_token.as_deref() {
+        Some(token) if token.trim().len() < 16 => {
             return Err("ACG_PDL_TOKEN deve avere almeno 16 caratteri per sicurezza.".into());
         }
-    } else if allow_insecure_dev {
-        tracing::warn!(
-            "ATTENZIONE: ACG_ALLOW_INSECURE_DEV=true e ACG_PDL_TOKEN assente — autenticazione PDL sul socket disabilitata!"
-        );
-    } else {
-        return Err(
-            "Variabile ACG_PDL_TOKEN obbligatoria (>= 16 caratteri). Impostare ACG_ALLOW_INSECURE_DEV=true solo per sviluppo locale isolato.".into(),
-        );
+        Some(_) => {}
+        None if allow_insecure_dev => {
+            tracing::warn!(
+                "ATTENZIONE: ACG_ALLOW_INSECURE_DEV=true e ACG_PDL_TOKEN assente — autenticazione PDL sul socket disabilitata!"
+            );
+        }
+        None => {
+            return Err(
+                "Variabile ACG_PDL_TOKEN obbligatoria (>= 16 caratteri). Impostare ACG_ALLOW_INSECURE_DEV=true solo per sviluppo locale isolato.".into(),
+            );
+        }
     }
 
     let gpg_binary = std::env::var("GPG_BINARY").unwrap_or_else(|_| "gpg".into());

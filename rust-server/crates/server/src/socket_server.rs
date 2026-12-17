@@ -3,23 +3,26 @@
 //! senza alcun webserver HTTP, parser REST o middleware browser.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use acg_shared::{
-    encode_frame, ApiSuccessResponse, SessionMeta, SocketCommand, SocketEndpoint,
-    SocketHealthInfo, SocketRequestEnvelope, SocketResponse, MAX_SOCKET_FRAME_BYTES,
+    encode_frame, ApiErrorResponse, ApiSuccessResponse, SessionMeta, SocketCommand,
+    SocketEndpoint, SocketHealthInfo, SocketRequestEnvelope, SocketResponse,
+    MAX_SOCKET_FRAME_BYTES,
 };
 use chrono::Utc;
 use subtle::ConstantTimeEq;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 use crate::error::ServerError;
 use crate::repository::ErpRepository;
 
 const SOCKET_IO_TIMEOUT: Duration = Duration::from_secs(30);
+const MAX_CONCURRENT_PDL_CONNECTIONS: usize = 256;
 
 /// Contesto condiviso tra i worker asincroni delle connessioni socket PDL.
 #[derive(Clone)]
@@ -240,11 +243,14 @@ where
     }
 }
 
-/// Avvia il listener nativo su Unix Domain Socket o TCP Socket gestendo lo shutdown su CTRL+C.
+/// Avvia il listener nativo su Unix Domain Socket o TCP Socket con tetto connessioni concorrenti
+/// e arresto controllato su segnale CTRL+C.
 pub async fn serve_socket(
     endpoint: SocketEndpoint,
     ctx: SocketServerContext,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let conn_limiter = Arc::new(Semaphore::new(MAX_CONCURRENT_PDL_CONNECTIONS));
+
     match endpoint {
         SocketEndpoint::Tcp(addr) => {
             let listener = TcpListener::bind(&addr).await?;
@@ -256,10 +262,21 @@ pub async fn serve_socket(
                         break;
                     }
                     accepted = listener.accept() => {
-                        let (stream, peer) = accepted?;
+                        let (mut stream, peer) = accepted?;
+                        let Ok(permit) = conn_limiter.clone().try_acquire_owned() else {
+                            tracing::warn!("Limite connessioni PDL raggiunto ({MAX_CONCURRENT_PDL_CONNECTIONS}); rifiutato {peer}");
+                            let busy_resp = SocketResponse::Error(ApiErrorResponse {
+                                ok: false,
+                                code: "CPF8016".into(),
+                                error: "CPF8016: Server socket occupato, troppe connessioni PDL simultanee.".into(),
+                            });
+                            let _ = write_socket_frame(&mut stream, &busy_resp).await;
+                            continue;
+                        };
                         tracing::debug!("Connessione PDL accettata da {peer}");
                         let peer_ctx = ctx.clone();
                         tokio::spawn(async move {
+                            let _permit = permit;
                             handle_socket_connection(stream, peer_ctx).await;
                         });
                     }
@@ -271,12 +288,12 @@ pub async fn serve_socket(
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
+                use std::path::Path;
+
                 let sock_path = Path::new(&path_str);
-                if let Some(parent) = sock_path.parent() {
-                    if !parent.as_os_str().is_empty() {
-                        std::fs::create_dir_all(parent)?;
-                        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))?;
-                    }
+                if let Some(parent) = sock_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                    std::fs::create_dir_all(parent)?;
+                    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))?;
                 }
                 if sock_path.exists() {
                     std::fs::remove_file(sock_path)?;
@@ -296,9 +313,20 @@ pub async fn serve_socket(
                             break;
                         }
                         accepted = listener.accept() => {
-                            let (stream, _) = accepted?;
+                            let (mut stream, _) = accepted?;
+                            let Ok(permit) = conn_limiter.clone().try_acquire_owned() else {
+                                tracing::warn!("Limite connessioni PDL raggiunto ({MAX_CONCURRENT_PDL_CONNECTIONS}) su Unix Socket");
+                                let busy_resp = SocketResponse::Error(ApiErrorResponse {
+                                    ok: false,
+                                    code: "CPF8016".into(),
+                                    error: "CPF8016: Server socket occupato, troppe connessioni PDL simultanee.".into(),
+                                });
+                                let _ = write_socket_frame(&mut stream, &busy_resp).await;
+                                continue;
+                            };
                             let peer_ctx = ctx.clone();
                             tokio::spawn(async move {
+                                let _permit = permit;
                                 handle_socket_connection(stream, peer_ctx).await;
                             });
                         }
@@ -308,7 +336,7 @@ pub async fn serve_socket(
             }
             #[cfg(not(unix))]
             {
-                let _ = (path_str, ctx);
+                let _ = (path_str, ctx, conn_limiter);
                 Err("Unix Domain Socket non supportato su questa piattaforma Windows; usare tcp://127.0.0.1:9443.".into())
             }
         }
@@ -321,6 +349,7 @@ mod tests {
     use crate::repository::LocalMonolithRepository;
     use acg_shared::read_frame_sync;
     use std::io::Cursor;
+    use uuid::Uuid;
 
     fn test_ctx(vault_path: std::path::PathBuf) -> SocketServerContext {
         let repo = ErpRepository::LocalMonolith(LocalMonolithRepository::new(

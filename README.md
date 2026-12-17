@@ -173,7 +173,9 @@ cd client/apple
 
 ---
 
-## Funzionalità Contabili & Tasti Funzione `F1`–`F12`
+## Funzionalità Contabili, Menu a Sottovoci (Max 4 Voci) & Tasti Funzione `F1`–`F12`
+
+Tutti i menu operativi (sia sul terminale PDL `acg-pdl` sia nell'interfaccia Web React) sono organizzati in **sottovoci gerarchiche con al massimo 4 opzioni selezionabili per schermata** (`ACG000M` → `ACG010M` Contabilità, `MAG020M` Magazzino/Partner, `INT030M` Integrazioni, `SYS040M` Sistema): la digitazione `1–4` o i tasti `Su/Giù + INVIO` operano sul livello corrente, mentre i comandi diretti (`WRKPNT`, `WRKMAG`, `WRKFOR`, `WRKSCA`, `GO MAIN`) restano sempre accessibili.
 
 | Tasto Funzione | Schermata / Azione PDL (`acg-pdl`) |
 |---|---|
@@ -188,14 +190,14 @@ cd client/apple
 | `F9` | Apertura schermata Connessione PDL / Sign-On |
 | `F10` | Invio / Contabilizzazione form attivo o Saldo Partita Scadenzario |
 | `F11` | Bilancio CEE (Art. 2424/2425 C.C.) con quadratura e Liquidazione IVA D.P.R. 633/72 |
-| `F12` / `ESC` | Indietro / Annulla |
+| `F12` / `ESC` | Indietro al sottomenu/schermata precedente / Annulla |
 
 ---
 
 ## Sicurezza e Crittografia a Riposo
 
-- **Zero Esposizione HTTP**: protocollo RPC binario privato `[u32 big-endian][JSON]` su Unix Domain Socket o TCP Socket con limite massimo frame `2 MiB` e timeout I/O `30s`.
-- **Verifica Identità PDL a Tempo Costante**: confronto token via `subtle::ConstantTimeEq` + normalizzazione identificativi `[A-Z0-9_-]{1,32}`.
+- **Zero Esposizione HTTP (Stack Rust Monolitico)**: protocollo RPC binario privato `[u32 big-endian][JSON]` su Unix Domain Socket o TCP Socket con limite massimo frame `2 MiB`, timeout I/O `30s` e limite connessioni concorrenti (`MAX_CONCURRENT_PDL_CONNECTIONS = 256` con risposta `CPF8016` a saturazione).
+- **Verifica Identità PDL a Tempo Costante & Azioni Critiche Protette**: confronto token via `subtle::ConstantTimeEq`, normalizzazione identificativi `[A-Z0-9_-]{1,32}`, ripristino archivi (`POST /api/system/reset`) protetto da sessione amministratore Bearer e registrazione IP autorevole da socket remoto.
 - **Crittografia a Riposo OpenPGP & HMAC-SHA512**: supporto chiavi GnuPG `AES-256` / `SHA-512` (incluse chiavi post-quantistiche Kyber/ML-KEM su GnuPG 2.5+), scritture atomiche file vault `0600`, pulizia RAII file temporanei (`TempFileGuard`) e blind index `HMAC-SHA512`.
 
 ---

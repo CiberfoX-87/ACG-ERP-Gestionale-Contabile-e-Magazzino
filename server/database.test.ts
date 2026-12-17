@@ -858,5 +858,31 @@ test('Auto Parts scenario, GDPR Art. 15/17/20/33 workflows, and NIS2 assessment 
   }
 });
 
+test('AdminAuthService rejects empty/malformed Bearer headers while ErpDatabase resetToSeed restores initial state cleanly', () => {
+  const tmpDb = path.join(os.tmpdir(), `erp-reset-db-${Date.now()}.json`);
+  const tmpAdmin = path.join(os.tmpdir(), `erp-reset-adm-${Date.now()}.json`);
+  try {
+    const auth = new AdminAuthService(tmpAdmin, 'ResetGuardPass!2026');
+    assert.equal(auth.verifyBearerToken(undefined), false);
+    assert.equal(auth.verifyBearerToken(''), false);
+    assert.equal(auth.verifyBearerToken('Basic dGVzdA=='), false);
+    assert.equal(auth.verifyBearerToken('Bearer invalid-token'), false);
+
+    const { token } = auth.login('ResetGuardPass!2026');
+    assert.equal(auth.verifyBearerToken(`Bearer ${token}`), true);
+
+    const db = new ErpDatabase(tmpDb);
+    const seedJournals = db.getState().journalEntries.length;
+    db.loadAutoPartsScenario();
+    assert.notEqual(db.getState().company.ragioneSociale, 'Officine Meccaniche Rossi S.r.l.');
+    const resetState = db.resetToSeed();
+    assert.equal(resetState.journalEntries.length, seedJournals);
+  } finally {
+    if (fs.existsSync(tmpDb)) fs.unlinkSync(tmpDb);
+    if (fs.existsSync(tmpAdmin)) fs.unlinkSync(tmpAdmin);
+  }
+});
+
+
 
 

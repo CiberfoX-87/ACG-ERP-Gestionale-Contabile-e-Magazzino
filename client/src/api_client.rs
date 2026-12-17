@@ -257,8 +257,10 @@ mod tests {
             write_frame_sync(&mut stream, &resp).expect("Invio pong");
         });
 
-        let mut cfg = PdlConfig::default();
-        cfg.socket_addr = format!("tcp://127.0.0.1:{port}");
+        let cfg = PdlConfig {
+            socket_addr: format!("tcp://127.0.0.1:{port}"),
+            ..PdlConfig::default()
+        };
         let client = AcgRpcClient::new(cfg).expect("Inizializzazione client socket");
         let (_rtt, engine) = client.check_health().expect("Healthcheck socket");
         assert_eq!(engine, "rust-monolith-socket-test");

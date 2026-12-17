@@ -525,10 +525,17 @@ export function useErpClient() {
     []
   );
 
-  const resetServerDatabase = useCallback(
-    () => executePost('/api/system/reset', 'POST'),
-    [executePost]
-  );
+  const resetServerDatabase = useCallback(() => {
+    if (!adminToken) {
+      const errText =
+        'CPF9102: Autenticazione amministratore richiesta per ripristinare gli archivi (sbloccare in WRKCFG).';
+      setMessage({ type: 'error', text: errText });
+      return Promise.resolve({ ok: false, error: errText });
+    }
+    return executePost('/api/system/reset', 'POST', undefined, {
+      Authorization: `Bearer ${adminToken}`,
+    });
+  }, [adminToken, executePost]);
 
   // Log di audit applicativi e di sistema (SysAdmin)
   const fetchAuditLogs = useCallback(

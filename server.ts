@@ -66,12 +66,10 @@ async function startServer() {
   const gdprService = new GdprComplianceService();
   const pendingUploads = new Map<string, PendingCsvUpload>();
 
-  const actorIp = (req: express.Request): string =>
-    (typeof req.headers['x-forwarded-for'] === 'string'
-      ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
-      : undefined) ||
-    req.ip ||
-    'local';
+  const actorIp = (req: express.Request): string => {
+    const raw = req.socket?.remoteAddress || req.ip || 'local';
+    return raw.replace(/[\r\n\t\x00-\x1f\x7f]/g, '').slice(0, 64) || 'local';
+  };
 
   // Impedisce al middleware Vite o al server statico di esporre configurazioni, sorgenti o dati sensibili
   app.use((req, res, next) => {
@@ -839,18 +837,39 @@ async function startServer() {
   });
 
   app.post('/api/system/reset', (req, res) => {
+    if (!adminAuth.verifyBearerToken(req.headers.authorization)) {
+      auditLogger.logSysAdmin({
+        severity: 'WARN',
+        category: 'SISTEMA',
+        code: 'CPF9102',
+        actor: 'NON_AUTENTICATO',
+        workstation: sessionMeta().workstation,
+        sourceIp: actorIp(req),
+        action: 'Tentativo ripristino archivi ai dati iniziali negato',
+        outcome: 'DENIED',
+        details: 'Richiesta POST /api/system/reset rifiutata: autenticazione amministratore assente o scaduta.',
+        nis2Tag: 'ART21-BCP',
+      });
+      res.status(401).json({
+        ok: false,
+        code: 'CPF9102',
+        error: 'CPF9102: Autenticazione amministratore richiesta per ripristinare gli archivi (sbloccare sessione in WRKCFG).',
+      });
+      return;
+    }
+
     const state = db.resetToSeed();
     const session = sessionMeta();
     auditLogger.logSysAdmin({
       severity: 'WARN',
       category: 'SISTEMA',
       code: 'CPC0999',
-      actor: session.user,
+      actor: 'ACG_ADMIN',
       workstation: session.workstation,
       sourceIp: actorIp(req),
       action: 'Ripristino archivi ai dati iniziali',
       outcome: 'SUCCESS',
-      details: 'Database ripristinato ai saldi iniziali di fabbrica.',
+      details: 'Database ripristinato ai saldi iniziali di fabbrica da amministratore autenticato.',
       nis2Tag: 'ART21-BCP',
     });
     res.json({

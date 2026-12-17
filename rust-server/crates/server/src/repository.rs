@@ -19,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha512;
 use sqlx::{MySql, MySqlPool, Row, Transaction};
 use subtle::ConstantTimeEq;
-use tokio::io::AsyncWriteExt;
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
@@ -294,12 +293,10 @@ impl LocalMonolithRepository {
     }
 
     async fn persist_vault_atomic(&self, vault: &MonolithVaultData) -> Result<(), ServerError> {
-        if let Some(parent) = self.vault_path.parent() {
-            if !parent.as_os_str().is_empty() {
-                tokio::fs::create_dir_all(parent)
-                    .await
-                    .map_err(|e| ServerError::Storage(format!("Creazione directory archivio fallita: {e}")))?;
-            }
+        if let Some(parent) = self.vault_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| ServerError::Storage(format!("Creazione directory archivio fallita: {e}")))?;
         }
 
         let encoded = self.serialize_vault(vault).await?;
@@ -315,6 +312,7 @@ impl LocalMonolithRepository {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::OpenOptionsExt;
+                use tokio::io::AsyncWriteExt;
                 let mut opts = tokio::fs::OpenOptions::new();
                 opts.create_new(true).write(true).mode(0o600);
                 let mut f = opts
@@ -499,43 +497,46 @@ impl LocalMonolithRepository {
             created_at: Utc::now().to_rfc3339(),
         };
 
-        if let (Some(spec), Some(partner_id)) = (req.create_schedule, req.partner_id) {
-            if matches!(
-                req.causal,
-                JournalCausal::FatturaVendita | JournalCausal::FatturaAcquisto
-            ) {
-                let is_sale = req.causal == JournalCausal::FatturaVendita;
-                let partner_amount = new_entry
-                    .lines
-                    .iter()
-                    .find(|l| {
-                        if is_sale {
-                            l.account_code == "1100"
-                        } else {
-                            l.account_code == "2010"
-                        }
-                    })
-                    .map(|l| if is_sale { l.debit } else { l.credit })
-                    .unwrap_or(total_debit);
-
-                candidate.state.schedule_items.push(ScheduleItem {
-                    id: format!("sc-{}", Uuid::new_v4()),
-                    direction: if is_sale {
-                        ScheduleDirection::Attiva
+        if let (Some(spec), Some(partner_id)) = (
+            req.create_schedule.filter(|_| {
+                matches!(
+                    req.causal,
+                    JournalCausal::FatturaVendita | JournalCausal::FatturaAcquisto
+                )
+            }),
+            req.partner_id,
+        ) {
+            let is_sale = req.causal == JournalCausal::FatturaVendita;
+            let partner_amount = new_entry
+                .lines
+                .iter()
+                .find(|l| {
+                    if is_sale {
+                        l.account_code == "1100"
                     } else {
-                        ScheduleDirection::Passiva
-                    },
-                    partner_id,
-                    document_number: doc_ref.clone(),
-                    issue_date: new_entry.date.clone(),
-                    due_date: spec.due_date,
-                    amount: round_currency(partner_amount),
-                    payment_method: spec.payment_method,
-                    paid_date: None,
-                    journal_entry_id: None,
-                    note: Some(desc),
-                });
-            }
+                        l.account_code == "2010"
+                    }
+                })
+                .map(|l| if is_sale { l.debit } else { l.credit })
+                .unwrap_or(total_debit);
+
+            candidate.state.schedule_items.push(ScheduleItem {
+                id: format!("sc-{}", Uuid::new_v4()),
+                direction: if is_sale {
+                    ScheduleDirection::Attiva
+                } else {
+                    ScheduleDirection::Passiva
+                },
+                partner_id,
+                document_number: doc_ref.clone(),
+                issue_date: new_entry.date.clone(),
+                due_date: spec.due_date,
+                amount: round_currency(partner_amount),
+                payment_method: spec.payment_method,
+                paid_date: None,
+                journal_entry_id: None,
+                note: Some(desc),
+            });
         }
 
         candidate.state.journal_entries.insert(0, new_entry);
@@ -1213,10 +1214,12 @@ impl MariaDbRepository {
 
         let mut tx = self.pool.begin().await?;
 
-        let next_num: u32 =
-            sqlx::query_scalar("SELECT COALESCE(MAX(entry_number), 0) + 1 FROM journal_entries FOR UPDATE")
-                .fetch_one(&mut *tx)
-                .await?;
+        let next_num_u64: u64 = sqlx::query_scalar(
+            "SELECT CAST(COALESCE(MAX(entry_number), 0) + 1 AS UNSIGNED) FROM journal_entries FOR UPDATE",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        let next_num = u32::try_from(next_num_u64).unwrap_or(u32::MAX);
 
         let je_id = format!("je-{}", Uuid::new_v4());
         let doc_ref = req.document_ref.trim().to_string();
@@ -1263,56 +1266,59 @@ impl MariaDbRepository {
         .execute(&mut *tx)
         .await?;
 
-        if let (Some(spec), Some(partner_id)) = (req.create_schedule, req.partner_id) {
-            if matches!(
-                req.causal,
-                JournalCausal::FatturaVendita | JournalCausal::FatturaAcquisto
-            ) {
-                let is_sale = req.causal == JournalCausal::FatturaVendita;
-                let partner_amount = new_entry
-                    .lines
-                    .iter()
-                    .find(|l| {
-                        if is_sale {
-                            l.account_code == "1100"
-                        } else {
-                            l.account_code == "2010"
-                        }
-                    })
-                    .map(|l| if is_sale { l.debit } else { l.credit })
-                    .unwrap_or(total_debit);
-
-                let sc = ScheduleItem {
-                    id: format!("sc-{}", Uuid::new_v4()),
-                    direction: if is_sale {
-                        ScheduleDirection::Attiva
-                    } else {
-                        ScheduleDirection::Passiva
-                    },
-                    partner_id,
-                    document_number: doc_ref.clone(),
-                    issue_date: new_entry.date.clone(),
-                    due_date: spec.due_date,
-                    amount: round_currency(partner_amount),
-                    payment_method: spec.payment_method,
-                    paid_date: None,
-                    journal_entry_id: None,
-                    note: Some(desc),
-                };
-
-                let sc_blob = self.gpg.encrypt_json(&sc).await?;
-                let dir_str = if is_sale { "ATTIVA" } else { "PASSIVA" };
-                sqlx::query(
-                    "INSERT INTO schedule_items (id, direction, due_date, is_settled, gpg_key_id, payload_gpg) VALUES (?, ?, ?, FALSE, ?, ?)",
+        if let (Some(spec), Some(partner_id)) = (
+            req.create_schedule.filter(|_| {
+                matches!(
+                    req.causal,
+                    JournalCausal::FatturaVendita | JournalCausal::FatturaAcquisto
                 )
-                .bind(&sc.id)
-                .bind(dir_str)
-                .bind(&sc.due_date)
-                .bind(self.gpg.key_id())
-                .bind(sc_blob)
-                .execute(&mut *tx)
-                .await?;
-            }
+            }),
+            req.partner_id,
+        ) {
+            let is_sale = req.causal == JournalCausal::FatturaVendita;
+            let partner_amount = new_entry
+                .lines
+                .iter()
+                .find(|l| {
+                    if is_sale {
+                        l.account_code == "1100"
+                    } else {
+                        l.account_code == "2010"
+                    }
+                })
+                .map(|l| if is_sale { l.debit } else { l.credit })
+                .unwrap_or(total_debit);
+
+            let sc = ScheduleItem {
+                id: format!("sc-{}", Uuid::new_v4()),
+                direction: if is_sale {
+                    ScheduleDirection::Attiva
+                } else {
+                    ScheduleDirection::Passiva
+                },
+                partner_id,
+                document_number: doc_ref.clone(),
+                issue_date: new_entry.date.clone(),
+                due_date: spec.due_date,
+                amount: round_currency(partner_amount),
+                payment_method: spec.payment_method,
+                paid_date: None,
+                journal_entry_id: None,
+                note: Some(desc),
+            };
+
+            let sc_blob = self.gpg.encrypt_json(&sc).await?;
+            let dir_str = if is_sale { "ATTIVA" } else { "PASSIVA" };
+            sqlx::query(
+                "INSERT INTO schedule_items (id, direction, due_date, is_settled, gpg_key_id, payload_gpg) VALUES (?, ?, ?, FALSE, ?, ?)",
+            )
+            .bind(&sc.id)
+            .bind(dir_str)
+            .bind(&sc.due_date)
+            .bind(self.gpg.key_id())
+            .bind(sc_blob)
+            .execute(&mut *tx)
+            .await?;
         }
 
         self.record_audit(
@@ -1694,10 +1700,12 @@ impl MariaDbRepository {
             "Controparte".to_string()
         };
 
-        let next_num: u32 =
-            sqlx::query_scalar("SELECT COALESCE(MAX(entry_number), 0) + 1 FROM journal_entries FOR UPDATE")
-                .fetch_one(&mut *tx)
-                .await?;
+        let next_num_u64: u64 = sqlx::query_scalar(
+            "SELECT CAST(COALESCE(MAX(entry_number), 0) + 1 AS UNSIGNED) FROM journal_entries FOR UPDATE",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        let next_num = u32::try_from(next_num_u64).unwrap_or(u32::MAX);
 
         let clean_paid_date = if paid_date.trim().is_empty() {
             REFERENCE_TODAY.to_string()

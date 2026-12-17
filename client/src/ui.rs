@@ -11,7 +11,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::app::{App, ScreenId};
+use crate::app::{pdl_menu_entries, App, ScreenId};
 
 const CRT_BG: Color = Color::Rgb(4, 8, 5);
 const PHOSPHOR_GREEN: Color = Color::Rgb(74, 222, 128);
@@ -117,7 +117,10 @@ fn render_body(frame: &mut Frame, area: Rect, app: &App) {
 
     match app.screen {
         ScreenId::SignOn => render_signon(frame, inner, app),
-        ScreenId::Menu => render_menu(frame, inner, app, state),
+        ScreenId::Menu
+        | ScreenId::MenuContabilita
+        | ScreenId::MenuMagazzino
+        | ScreenId::MenuSistema => render_menu(frame, inner, app, state),
         ScreenId::PrimaNota => render_prima_nota(frame, inner, app, state),
         ScreenId::NuovaScrittura => render_nuova_scrittura(frame, inner, app, state),
         ScreenId::PianoConti => render_piano_conti(frame, inner, app, state),
@@ -219,30 +222,57 @@ fn render_signon(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Paragraph::new(lines), area);
 }
 
-fn render_menu(frame: &mut Frame, area: Rect, _app: &App, state: &AccountingState) {
+fn render_menu(frame: &mut Frame, area: Rect, app: &App, state: &AccountingState) {
     let cols = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(58), Constraint::Percentage(42)])
         .split(area);
 
-    let menu_lines = vec![
+    let entries = pdl_menu_entries(app.screen);
+    let breadcrumb = match app.screen {
+        ScreenId::Menu => "Percorso: Menu Principale (max 4 voci)",
+        ScreenId::MenuContabilita => "Percorso: Menu Principale > Contabilità",
+        ScreenId::MenuMagazzino => "Percorso: Menu Principale > Magazzino & Partner",
+        ScreenId::MenuSistema => "Percorso: Menu Principale > Sistema & Archivi",
+        _ => "Percorso: Menu Principale",
+    };
+
+    let mut menu_lines = vec![
         Line::from(Span::styled(
-            " Selezionare opzione o digitare comando su riga ===> :",
+            format!(" {breadcrumb}"),
+            Style::default().fg(PHOSPHOR_AMBER),
+        )),
+        Line::from(Span::styled(
+            " Selezionare opzione (1-4), Frecce + INVIO o comando su riga ===> :",
             Style::default().fg(PHOSPHOR_CYAN),
         )),
         Line::from(""),
-        menu_item(" 1.", "Gestione Prima Nota e Partita Doppia", "[WRKPNT]"),
-        menu_item(" 2.", "Immissione Rapida Scrittura Contabile", "[ADDJRN]"),
-        menu_item(" 3.", "Piano dei Conti e Saldi Contabili", "[DSPPDC]"),
-        menu_item(" 4.", "Bilancio CEE (Art. 2424/2425) e IVA", "[DSPBIL]"),
-        menu_item(" 5.", "Gestione Magazzino e Giacenze OIC 13", "[WRKMAG]"),
-        menu_item(" 6.", "Movimenti Magazzino Carico / Scarico", "[WRKMOV]"),
-        menu_item(" 7.", "Anagrafica Fornitori e Clienti (SDI)", "[WRKFOR]"),
-        menu_item(" 8.", "Scadenzario Clienti e Fornitori", "[WRKSCA]"),
-        Line::from(""),
-        menu_item("90.", "Ripristina Archivi MariaDB/GPG Iniziali", "[RSTLIB]"),
-        menu_item("99.", "Disconnetti Sessione / Cambia PDL", "[SIGNOFF]"),
     ];
+
+    for (idx, item) in entries.iter().enumerate() {
+        let selected = app.selected_row == idx;
+        menu_lines.push(selectable_menu_item(
+            item.num,
+            item.label,
+            item.cmd,
+            selected,
+        ));
+    }
+
+    if app.screen != ScreenId::Menu {
+        menu_lines.push(Line::from(""));
+        menu_lines.push(Line::from(Span::styled(
+            " F12 / ESC = Menu Principale   |   F3 = Esci al Menu",
+            Style::default().fg(PHOSPHOR_CYAN),
+        )));
+    } else {
+        menu_lines.push(Line::from(""));
+        menu_lines.push(Line::from(Span::styled(
+            " Comandi diretti: WRKPNT, WRKMAG, WRKFOR, WRKSCA, SIGNOFF",
+            Style::default().fg(PHOSPHOR_GREEN),
+        )));
+    }
+
     frame.render_widget(Paragraph::new(menu_lines), cols[0]);
 
     let bilancio = compute_bilancio_cee(&state.accounts, &state.journal_entries);
@@ -294,6 +324,45 @@ fn render_menu(frame: &mut Frame, area: Rect, _app: &App, state: &AccountingStat
         .borders(Borders::ALL)
         .border_style(Style::default().fg(BORDER_GREEN));
     frame.render_widget(Paragraph::new(summary_lines).block(summary_block), cols[1]);
+}
+
+fn selectable_menu_item<'a>(
+    num: &'a str,
+    label: &'a str,
+    cmd: &'a str,
+    selected: bool,
+) -> Line<'a> {
+    let row_bg = if selected {
+        Color::Rgb(15, 45, 22)
+    } else {
+        CRT_BG
+    };
+    let num_fmt = format!("{num}.");
+    Line::from(vec![
+        Span::styled(
+            format!(" {num_fmt:<4} "),
+            Style::default()
+                .bg(row_bg)
+                .fg(PHOSPHOR_AMBER)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            format!("{label:<42} "),
+            Style::default()
+                .bg(row_bg)
+                .fg(if selected {
+                    PHOSPHOR_AMBER
+                } else {
+                    PHOSPHOR_WHITE
+                })
+                .add_modifier(if selected {
+                    Modifier::BOLD
+                } else {
+                    Modifier::empty()
+                }),
+        ),
+        Span::styled(cmd, Style::default().bg(row_bg).fg(PHOSPHOR_CYAN)),
+    ])
 }
 
 fn menu_item<'a>(num: &'a str, label: &'a str, cmd: &'a str) -> Line<'a> {
@@ -867,6 +936,9 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
         ScreenId::Menu => {
             " F1=Aiuto  F2=Prima Nota  F4=Conti  F5=Aggiorna  F6=Nuova  F7=Mag.  F8=Partner  F9=PDL  F11=Bilancio"
         }
+        ScreenId::MenuContabilita | ScreenId::MenuMagazzino | ScreenId::MenuSistema => {
+            " F1=Aiuto  F3=Menu  F5=Aggiorna  INVIO=Apri voce (1-4)  F12=Indietro"
+        }
         ScreenId::PrimaNota | ScreenId::Magazzino | ScreenId::FornitoriClienti => {
             " F1=Aiuto  F3=Menu  F5=Aggiorna  F6=Nuovo  F10=Scadenzario  F11=Bilancio  F12=Indietro"
         }
@@ -876,7 +948,6 @@ fn render_footer(frame: &mut Frame, area: Rect, app: &App) {
         ScreenId::Scadenzario => {
             " F1=Aiuto  F3=Menu  F5=Aggiorna  INVIO/F10=4=Salda Partita  F12=Indietro"
         }
-        _ => " F1=Aiuto  F2=Prima Nota  F3=Menu  F5=Aggiorna  F7=Magazzino  F11=Bilancio  F12=Indietro",
     };
 
     let fkeys_line = Line::from(Span::styled(fkeys_text, Style::default().fg(PHOSPHOR_CYAN)));
