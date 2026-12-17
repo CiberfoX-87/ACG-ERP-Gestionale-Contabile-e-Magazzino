@@ -1,5 +1,5 @@
-# Workflow Release Multipiattaforma: binari monolitici Rust (acg-server + acg-pdl) su Socket IPC e Docker opzionale
-name: Release Multipiattaforma (Binari Monolitici Rust + Sorgenti Locali)
+# Workflow Release Multipiattaforma: binari monolitici Fortran 2018 (acg-server + acg-pdl) su Socket IPC
+name: Release Multipiattaforma (Binari Monolitici Fortran + Sorgenti Locali)
 
 on:
   push:
@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag versione di rilascio (es. v2.0.0)"
+        description: "Tag versione di rilascio (es. v3.0.0)"
         required: true
-        default: "v2.0.0"
+        default: "v3.0.0"
 
 permissions:
   contents: write
@@ -37,7 +37,7 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
           if [ ! -s release-notes.md ]; then
-            echo "Rilascio ACG ERP v${VER}" > release-notes.md
+            echo "Rilascio ACG ERP Fortran v${VER}" > release-notes.md
           fi
 
       - uses: actions/upload-artifact@v4
@@ -46,7 +46,7 @@ jobs:
           path: release-notes.md
 
   build-native-sources:
-    name: Archivio Sorgenti Compilabili in Locale
+    name: Archivio Sorgenti Fortran Compilabili in Locale
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
@@ -58,154 +58,72 @@ jobs:
           path: release-artifacts/v${{ needs.prepare-notes.outputs.version }}/acg-erp-native-sources-*.tar.gz
 
   build-linux-x86_64:
-    name: Linux x86_64 (acg-server + acg-pdl)
+    name: Linux x86_64 Fortran (acg-server + acg-pdl)
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-gnu
-      - name: Compilazione binari monolitici Linux x86_64
+      - name: Installazione gfortran e compilazione binari
         run: |
-          cd rust-server && cargo build --release --target x86_64-unknown-linux-gnu --bin acg-server && cd ..
-          cd client && cargo build --release --target x86_64-unknown-linux-gnu --bin acg-pdl && cd ..
-          mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
-          cp rust-server/target/x86_64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
-          cp client/target/x86_64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
-          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64/
-          tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-x86_64
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gfortran gcc make
+          make -C fortran server client test
+          STAGE="acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64"
+          mkdir -p "$STAGE"
+          cp fortran/bin/acg-server fortran/bin/acg-pdl "$STAGE/"
+          cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
+          tar -czf "${STAGE}.tar.gz" "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x86_64
-          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz
+          path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz
 
-  build-linux-aarch64:
-    name: Linux ARM64 (acg-server + acg-pdl)
+  build-windows-x64:
+    name: Windows x64 Fortran (acg-server.exe + acg-pdl.exe)
     needs: prepare-notes
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-unknown-linux-gnu
-      - name: Compilazione binari monolitici Linux ARM64
-        run: |
-          cd rust-server && cargo build --release --target aarch64-unknown-linux-gnu --bin acg-server && cd ..
-          cd client && cargo build --release --target aarch64-unknown-linux-gnu --bin acg-pdl && cd ..
-          mkdir -p dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
-          cp rust-server/target/aarch64-unknown-linux-gnu/release/acg-server dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
-          cp client/target/aarch64-unknown-linux-gnu/release/acg-pdl dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
-          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md dist-bin/acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64/
-          tar -C dist-bin -czf acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-aarch64.tar.gz acg-erp-${{ needs.prepare-notes.outputs.version }}-linux-aarch64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-aarch64
-          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-linux-aarch64.tar.gz
-
-  build-windows:
-    name: Windows (${{ matrix.arch }} — acg-server.exe + acg-pdl.exe)
-    needs: prepare-notes
-    strategy:
-      matrix:
-        include:
-          - arch: x64
-            target: x86_64-pc-windows-msvc
-          - arch: arm64
-            target: aarch64-pc-windows-msvc
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: msys2/setup-msys2@v2
         with:
-          targets: ${{ matrix.target }}
-      - name: Compilazione binari monolitici Windows MSVC
-        shell: pwsh
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc-fortran
+            mingw-w64-x86_64-gcc
+            make
+      - name: Compilazione binari Windows Fortran
+        shell: msys2 {0}
         run: |
-          cd rust-server
-          cargo build --release --target ${{ matrix.target }} --bin acg-server
-          cd ..
-          cd client
-          cargo build --release --target ${{ matrix.target }} --bin acg-pdl
-          cd ..
-          $stage = "acg-erp-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "rust-server/target/${{ matrix.target }}/release/acg-server.exe" "$stage/"
-          Copy-Item "client/target/${{ matrix.target }}/release/acg-pdl.exe" "$stage/"
-          Copy-Item "rust-server/.env.example","client/pdl-config.toml.example","LICENSE","README.md","CHANGELOG.md","CONTRIBUTING.md" "$stage/"
-          Compress-Archive -Path "$stage/*" -DestinationPath "${stage}.zip"
+          make -C fortran server client OS=Windows_NT
+          STAGE="acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-windows-x64"
+          mkdir -p "$STAGE"
+          cp fortran/bin/acg-server.exe fortran/bin/acg-pdl.exe "$STAGE/"
+          cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
+          zip -r "${STAGE}.zip" "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-${{ matrix.arch }}
-          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-windows-${{ matrix.arch }}.zip
+          name: windows-x64
+          path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-windows-x64.zip
 
-  build-macos-universal:
-    name: macOS Universal Binary (arm64 + x86_64 — acg-server + acg-pdl)
+  build-macos:
+    name: macOS Fortran (acg-server + acg-pdl)
     needs: prepare-notes
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - name: Compilazione Universal Binary con lipo
+      - name: Compilazione binari macOS Fortran
         run: |
-          cd rust-server
-          cargo build --release --target aarch64-apple-darwin --bin acg-server
-          cargo build --release --target x86_64-apple-darwin --bin acg-server
-          cd ..
-          cd client
-          cargo build --release --target aarch64-apple-darwin --bin acg-pdl
-          cargo build --release --target x86_64-apple-darwin --bin acg-pdl
-          cd ..
-          STAGE="acg-erp-v${{ needs.prepare-notes.outputs.version }}-macos-universal"
+          brew install gcc
+          make -C fortran server client test
+          STAGE="acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-macos-$(uname -m)"
           mkdir -p "$STAGE"
-          lipo -create \
-            rust-server/target/aarch64-apple-darwin/release/acg-server \
-            rust-server/target/x86_64-apple-darwin/release/acg-server \
-            -output "$STAGE/acg-server"
-          lipo -create \
-            client/target/aarch64-apple-darwin/release/acg-pdl \
-            client/target/x86_64-apple-darwin/release/acg-pdl \
-            -output "$STAGE/acg-pdl"
-          chmod +x "$STAGE/acg-server" "$STAGE/acg-pdl"
-          cp rust-server/.env.example client/pdl-config.toml.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
+          cp fortran/bin/acg-server fortran/bin/acg-pdl "$STAGE/"
+          cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
       - uses: actions/upload-artifact@v4
         with:
-          name: macos-universal
-          path: acg-erp-v${{ needs.prepare-notes.outputs.version }}-macos-universal.tar.gz
-
-  docker-publish:
-    name: Immagine Docker Opzionale Server Socket (amd64 + arm64)
-    needs: prepare-notes
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/metadata-action@v5
-        id: meta
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
-      - uses: docker/build-push-action@v6
-        with:
-          context: rust-server
-          file: rust-server/deploy/Dockerfile.server
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          name: macos
+          path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-macos-*.tar.gz
 
   publish-github-release:
     name: Pubblicazione GitHub Release con Checksum
@@ -213,9 +131,8 @@ jobs:
       - prepare-notes
       - build-native-sources
       - build-linux-x86_64
-      - build-linux-aarch64
-      - build-windows
-      - build-macos-universal
+      - build-windows-x64
+      - build-macos
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:

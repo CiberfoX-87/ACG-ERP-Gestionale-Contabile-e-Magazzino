@@ -4,6 +4,22 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
 
 ---
 
+## [3.0.0] - 2026-12-17
+
+### Aggiunto
+- **Ricostruzione Integrale del Progetto in Fortran 2018 Monolitico (`fortran/`)**:
+  - **Libreria Condivisa `fortran/common/` (`acg_kinds`, `acg_models`, `acg_compliance`, `acg_crypto`, `acg_seed`, `acg_engine`, `acg_protocol`)**: modelli contabili CEE, Partita Doppia, Liquidazione IVA, Magazzino CMP OIC 13, scadenzario, validatori Partita IVA / Codice Fiscale / SDI / GS1 EAN-13, simulazione *Autoricambi Italia* e importatore CSV streaming fino a 300 MB con mappatura colonne.
+  - **Shim Portabile C11 (`fortran/common/acg_socket_shim.c`)**: Socket IPC nativo POSIX Unix Domain (`0660`) & TCP/Winsock2 con framing binario `[u32 BE][payload]` (limite anti-DoS `2 MiB`, timeout `30s`), confronto token a tempo costante, scrittura atomica `0600` e implementazione FIPS 180-4 **SHA-512 / HMAC-SHA512**.
+  - **Server Monolitico Fortran (`acg-server`, `fortran/server/`)**: sostituzione integrale di ogni server HTTP/Rust con eseguibile Fortran puro su Unix/TCP Socket, limite `256` connessioni simultanee, fail-closed `ACG_PDL_TOKEN`, blocco brute-force `CPF9108`, vault atomico sigillato `HMAC-SHA512`, pseudonimizzazione GDPR Art. 17 e doppio audit log `APP` / `SYS_ADMIN` concatenato SHA-512.
+  - **Client Terminale PDL Fortran (`acg-pdl`, `fortran/client/`)**: terminale ANSI 5250 a fosfori verdi su Socket IPC nativo con menu gerarchico a **massimo 4 voci a video** (`ACG000M` → `ACG010M`/`ACG011M`/`MAG020M`/`MAG021M`/`INT030M`/`SYS040M`/`SYS041M`), breadcrumb `F12` e tasti funzione `F1–F12`.
+  - **Suite Test Fortran + C11 (`fortran/tests/`) & Package Manifest (`fortran/fpm.toml`, `fortran/Makefile`)**: test automatici su dominio fiscale/contabile, menu max 4 voci, anti-SSRF, sanitizzazione CSV, NIST SHA-512/HMAC-SHA512, socket framing e controllo accessi admin.
+  - **Build Multipiattaforma, CI & Docker Opzionale**: aggiornati `./configure`, `./Makefile`, `client/linux/`, `client/windows/`, `client/apple/`, `Dockerfile.fortran`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` e `scripts/build-release.sh` per `gfortran` + `gcc` su Linux, Windows MinGW-w64 e macOS.
+
+### Rimosso
+- Rimossi i precedenti sorgenti Rust (`rust-server/` e `client/src/*.rs`) sostituiti integralmente dallo stack monolitico Fortran 2018 su Socket IPC.
+
+---
+
 ## [2.0.0] - 2026-12-16
 
 ### Aggiunto

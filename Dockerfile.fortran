@@ -1,0 +1,29 @@
+# Dockerfile opzionale per Server Monolitico ACG ERP Fortran 2018 (Socket IPC TCP 9443)
+FROM debian:bookworm-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gfortran gcc make libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY fortran ./fortran
+
+RUN make -C fortran server client test
+
+FROM debian:bookworm-slim AS runtime
+
+RUN groupadd --system acg && useradd --system --gid acg --home /app acg \
+    && mkdir -p /app/data && chown -R acg:acg /app
+
+WORKDIR /app
+COPY --from=builder /src/fortran/bin/acg-server /usr/local/bin/acg-server
+COPY --from=builder /src/fortran/bin/acg-pdl /usr/local/bin/acg-pdl
+COPY --from=builder /src/fortran/server/acg-server.conf.example /app/acg-server.conf.example
+
+ENV ACG_SOCKET_ADDR="tcp://0.0.0.0:9443"
+ENV ACG_VAULT_PATH="/app/data/acg-vault-fortran.dat"
+
+EXPOSE 9443
+USER acg
+
+ENTRYPOINT ["/usr/local/bin/acg-server"]

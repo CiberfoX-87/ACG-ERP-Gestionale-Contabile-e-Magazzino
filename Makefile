@@ -1,10 +1,11 @@
-# Makefile principale - ACG ERP (Soluzione Monolitica Rust su Socket IPC; compilazione ed esecuzione locale prioritaria)
+# Makefile principale - ACG ERP (Soluzione Monolitica Fortran 2018 su Socket IPC; compilazione locale prioritaria)
 SHELL := /bin/sh
 
 -include config.mk
 
 PREFIX  ?= /usr/local
-CARGO   ?= $(shell command -v cargo 2>/dev/null)
+FC      ?= $(shell command -v gfortran 2>/dev/null)
+CC      ?= $(shell command -v gcc 2>/dev/null || command -v cc 2>/dev/null)
 DOCKER  ?= $(shell command -v docker 2>/dev/null)
 NODE    ?= $(shell command -v node 2>/dev/null)
 NPM     ?= $(shell command -v npm 2>/dev/null)
@@ -12,92 +13,94 @@ NPX     ?= $(shell command -v npx 2>/dev/null)
 DESTDIR ?=
 INSTALL ?= install
 
-.PHONY: all build-local server client server-rust run-server run-rust-server run-client test release install clean help docker-build docker-up docker-down web server-node run-dev run-local lint
+.PHONY: all build-local server client server-fortran client-fortran run-server run-client test test-shim release install clean help docker-build docker-up docker-down web server-node run-dev run-local lint
 
 all: build-local
 
 build-local:
-	@if [ -z "$(CARGO)" ] || [ ! -x "$(CARGO)" ]; then \
-		echo "Errore: toolchain Rust ('cargo') non trovata nel PATH." >&2; \
-		echo "Installare Rust (https://rustup.rs/) per compilare i binari monolitici acg-server e acg-pdl." >&2; \
-		exit 1; \
+	@if [ -z "$(FC)" ]; then \
+		echo "Avviso: compilatore 'gfortran' non trovato nel PATH; verifica solo dello shim C11." >&2; \
+		$(MAKE) -C fortran test-shim CC="$(CC)"; \
+	else \
+		$(MAKE) -C fortran all FC="$(FC)" CC="$(CC)"; \
 	fi
-	$(MAKE) -C rust-server build
-	$(MAKE) -C client build
 
 help:
-	@echo "Target disponibili ACG ERP — Applicazione Monolitica Rust su Socket IPC (Unix/TCP):"
-	@echo "  make all / build-local - Compila in locale server monolitico (acg-server) e client monolitico (acg-pdl)"
-	@echo "  make server            - Compila il server monolitico acg-server (Socket IPC, nessun webserver)"
-	@echo "  make client            - Compila il client terminale monolitico acg-pdl (Socket IPC)"
-	@echo "  make run-server        - Compila ed esegue in locale acg-server su Socket nativo (senza Docker)"
+	@echo "Target disponibili ACG ERP — Applicazione Monolitica Fortran 2018 su Socket IPC (Unix/TCP):"
+	@echo "  make all / build-local - Compila in locale server (acg-server) e client PDL (acg-pdl) in Fortran"
+	@echo "  make server            - Compila il server monolitico Fortran acg-server"
+	@echo "  make client            - Compila il client terminale monolitico Fortran acg-pdl"
+	@echo "  make run-server        - Compila ed esegue in locale acg-server su Socket nativo"
 	@echo "  make run-client        - Compila ed esegue in locale il client PDL acg-pdl"
-	@echo "  make test              - Esegue i test automatici Rust (client + server) e verifiche ausiliarie"
+	@echo "  make test              - Esegue i test Fortran (gfortran) + C11 (gcc) + Node/TS se presenti"
+	@echo "  make test-shim         - Compila ed esegue i test C11 di Socket IPC e SHA-512/HMAC-SHA512"
 	@echo "  make release           - Genera archivio sorgenti/binari release locale + checksum SHA256/SHA512"
-	@echo "  make install           - Installa acg-server e acg-pdl in PREFIX ($(PREFIX))"
-	@echo "  make clean             - Pulisce target/, config.mk e artefatti temporanei"
+	@echo "  make install           - Installa acg-server e acg-pdl in PREFIX ($(PREFIX))/bin"
+	@echo "  make clean             - Pulisce build/, bin/, config.mk e artefatti temporanei"
 	@echo ""
 	@echo "Target opzionali container (Docker NON obbligatorio):"
-	@echo "  make docker-build      - Costruisce immagine Docker opzionale per acg-server su Socket TCP 9443"
-	@echo "  make docker-up         - Avvia container acg-server + MariaDB con docker compose"
+	@echo "  make docker-build      - Costruisce immagine Docker opzionale per acg-server Fortran su Socket TCP 9443"
+	@echo "  make docker-up         - Avvia container acg-server-fortran con docker compose"
 	@echo "  make docker-down       - Arresta i container docker compose"
 
-server: server-rust
+server: server-fortran
 
-server-rust:
-	$(MAKE) -C rust-server build
+server-fortran:
+	$(MAKE) -C fortran server FC="$(FC)" CC="$(CC)"
 
-client:
-	$(MAKE) -C client build
+client: client-fortran
 
-run-server: run-rust-server
+client-fortran:
+	$(MAKE) -C fortran client FC="$(FC)" CC="$(CC)"
 
-run-rust-server:
-	$(MAKE) -C rust-server run
+run-server: server-fortran
+	./fortran/bin/acg-server
 
-run-client:
-	$(MAKE) -C client build
-	./client/target/release/acg-pdl
+run-client: client-fortran
+	./fortran/bin/acg-pdl
 
-docker-build:
-	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
-		echo "Errore: Docker non installato. Usare 'make build-local && make run-server' per eseguire in locale." >&2; exit 1; \
-	fi
-	$(DOCKER) build -t acg-server-monolith:2.0.0 -f rust-server/deploy/Dockerfile.server rust-server
-
-docker-up:
-	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
-		echo "Errore: Docker non installato. Usare 'make build-local && make run-server' per eseguire in locale." >&2; exit 1; \
-	fi
-	$(DOCKER) compose -f rust-server/deploy/docker-compose.yml up -d --build
-
-docker-down:
-	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
-		echo "Errore: Docker non installato." >&2; exit 1; \
-	fi
-	$(DOCKER) compose -f rust-server/deploy/docker-compose.yml down
-
-release:
-	sh ./scripts/build-release.sh
+test-shim:
+	$(MAKE) -C fortran test-shim CC="$(CC)"
 
 test:
-	@if [ -n "$(CARGO)" ] && [ -x "$(CARGO)" ]; then \
-		$(MAKE) -C rust-server test; \
-		$(MAKE) -C client test; \
+	@if [ -n "$(FC)" ]; then \
+		$(MAKE) -C fortran test FC="$(FC)" CC="$(CC)"; \
 	else \
-		echo "Avviso: 'cargo' non presente; test Rust saltati." >&2; \
+		echo "Avviso: 'gfortran' non presente; esecuzione test shim C11 Socket/SHA-512." >&2; \
+		$(MAKE) -C fortran test-shim CC="$(CC)"; \
 	fi
 	@if [ -n "$(NPX)" ] && [ -x "$(NPX)" ] && [ -d "node_modules" ]; then \
 		$(NPX) --yes tsx --test src/utils/*.test.ts server/*.test.ts; \
 	fi
 
-install: build-local
-	$(MAKE) -C rust-server install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"
-	$(MAKE) -C client install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"
+install: server-fortran client-fortran
+	$(INSTALL) -d -m 0755 "$(DESTDIR)$(PREFIX)/bin"
+	$(INSTALL) -m 0755 fortran/bin/acg-server "$(DESTDIR)$(PREFIX)/bin/acg-server"
+	$(INSTALL) -m 0755 fortran/bin/acg-pdl "$(DESTDIR)$(PREFIX)/bin/acg-pdl"
+
+docker-build:
+	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
+		echo "Errore: Docker non installato. Usare 'make build-local && make run-server' per eseguire in locale." >&2; exit 1; \
+	fi
+	$(DOCKER) build -t acg-server-fortran:3.0.0 -f Dockerfile.fortran .
+
+docker-up:
+	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
+		echo "Errore: Docker non installato. Usare 'make build-local && make run-server' per eseguire in locale." >&2; exit 1; \
+	fi
+	$(DOCKER) compose -f docker-compose.yml up -d --build
+
+docker-down:
+	@if [ -z "$(DOCKER)" ] || [ ! -x "$(DOCKER)" ]; then \
+		echo "Errore: Docker non installato." >&2; exit 1; \
+	fi
+	$(DOCKER) compose -f docker-compose.yml down
+
+release:
+	sh ./scripts/build-release.sh
 
 clean:
-	$(MAKE) -C client clean
-	$(MAKE) -C rust-server clean
+	$(MAKE) -C fortran clean
 	rm -rf dist dist-server config.mk
 
 # Target secondari di verifica ambiente TypeScript/Node se presenti

@@ -1,0 +1,23 @@
+# Configurazione di esempio per Server Monolitico Fortran (acg-server)
+# Copiare in fortran/server/acg-server.conf o impostare come variabili d'ambiente
+
+# Indirizzo Socket IPC nativo (Unix Domain Socket su POSIX o tcp://127.0.0.1:9443 su Windows)
+ACG_SOCKET_ADDR=unix:///tmp/acg-erp.sock
+
+# Token di sessione PDL obbligatorio (>= 16 caratteri in produzione; fail-closed)
+ACG_PDL_TOKEN=SostituireConTokenCasualeSicuroMin32Caratteri
+
+# Password amministrativa dedicata per rinomina sistema e ripristino archivi
+ACG_ADMIN_PASSWORD=SostituireConPasswordAmministratoreComplessa
+
+# Chiave HMAC-SHA512 (>= 32 byte) per sigillo vault locale e blind index P.IVA
+ACG_HMAC_KEY=SostituireConChiaveHmacSegretaAlmeno32ByteCasuali2026
+
+# Percorso vault locale salvato con permessi atomici 0600
+ACG_VAULT_PATH=data/acg-vault-fortran.dat
+
+# Nome sistema personalizzabile (sostituisce qualsiasi riferimento legacy)
+ACG_SYSTEM_NAME=ACG ERP SERVER (Fortran 2018)
+
+# Modalita sviluppo locale esplicita (impostare a false in produzione!)
+ACG_ALLOW_INSECURE_DEV=false

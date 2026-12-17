@@ -1,0 +1,14 @@
+# Configurazione Client Terminale Monolitico PDL Fortran (acg-pdl)
+# Copiare in fortran/client/pdl-config.conf (salvato con permessi 0600 su POSIX)
+
+# Indirizzo Socket IPC nativo del server monolitico (unix:// su Linux/macOS, tcp:// su Windows)
+SOCKET_ADDR=unix:///tmp/acg-erp.sock
+
+# Identificativo postazione PDL [A-Z0-9_-]{1,32}
+WORKSTATION_ID=PDL-FORT01
+
+# Utente contabile [A-Z0-9_-]{1,32}
+USER_ID=CONTAB01
+
+# Token PDL condiviso con acg-server (min 16 caratteri in produzione)
+AUTH_TOKEN=SostituireConTokenCasualeSicuroMin32Caratteri

@@ -1,46 +1,34 @@
 #!/usr/bin/env sh
-# Impacchettatore release multipiattaforma per ACG ERP — Architettura Monolitica Rust su Socket IPC
+# Impacchettatore release multipiattaforma per ACG ERP — Architettura Monolitica Fortran 2018 su Socket IPC
 set -eu
 
-VERSION="${1:-2.0.0}"
+VERSION="${1:-3.0.0}"
 OUT_DIR="release-artifacts/v${VERSION}"
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}"
 
-echo "==> [1/4] Impacchettamento sorgenti nativi completi (Server Monolitico Rust + Client PDL Socket)..."
+echo "==> [1/4] Impacchettamento sorgenti nativi completi (Server + Client PDL Fortran 2018)..."
 SRC_STAGE="${OUT_DIR}/acg-erp-native-sources-v${VERSION}"
 mkdir -p "${SRC_STAGE}"
-cp Makefile configure LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md "${SRC_STAGE}/"
-# Copia client/ e rust-server/ escludendo directory di compilazione temporanee target/
-tar --exclude='target' --exclude='*.log' -cf - client rust-server | tar -xf - -C "${SRC_STAGE}"
+cp Makefile configure Dockerfile.fortran LICENSE CODE_OF_CONDUCT.md SECURITY.md CONTRIBUTING.md README.md CHANGELOG.md "${SRC_STAGE}/"
+tar --exclude='build' --exclude='bin' --exclude='*.log' --exclude='*.o' --exclude='*.mod' -cf - fortran client | tar -xf - -C "${SRC_STAGE}"
 tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-native-sources-v${VERSION}.tar.gz" "acg-erp-native-sources-v${VERSION}"
 rm -rf "${SRC_STAGE}"
 
-echo "==> [2/4] Compilazione binari monolitici Rust e test Socket IPC (se Cargo presente sull'host)..."
-if command -v cargo >/dev/null 2>&1; then
-  (cd rust-server && cargo test --workspace)
-  (cd client && cargo test --workspace)
-
+echo "==> [2/4] Verifica shim C11 e compilazione binari monolitici Fortran (se gfortran presente)..."
+make -C fortran test-shim
+if command -v gfortran >/dev/null 2>&1; then
+  make -C fortran server client test
   OS_NAME="$(uname -s | tr '[:upper:]' '[:lower:]')"
   ARCH_NAME="$(uname -m)"
-  BIN_STAGE="${OUT_DIR}/acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
+  BIN_STAGE="${OUT_DIR}/acg-erp-fortran-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
   mkdir -p "${BIN_STAGE}"
-
-  (cd rust-server && cargo build --release --bin acg-server)
-  (cd client && cargo build --release --bin acg-pdl)
-
-  if [ -f "rust-server/target/release/acg-server" ]; then
-    cp "rust-server/target/release/acg-server" "${BIN_STAGE}/"
-  fi
-  if [ -f "client/target/release/acg-pdl" ]; then
-    cp "client/target/release/acg-pdl" "${BIN_STAGE}/"
-  fi
-  cp rust-server/.env.example client/pdl-config.toml.example README.md CHANGELOG.md LICENSE "${BIN_STAGE}/"
-
-  tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}.tar.gz" "acg-erp-monolith-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
+  cp fortran/bin/acg-server fortran/bin/acg-pdl "${BIN_STAGE}/"
+  cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example README.md CHANGELOG.md LICENSE "${BIN_STAGE}/"
+  tar -C "${OUT_DIR}" -czf "${OUT_DIR}/acg-erp-fortran-v${VERSION}-${OS_NAME}-${ARCH_NAME}.tar.gz" "acg-erp-fortran-v${VERSION}-${OS_NAME}-${ARCH_NAME}"
   rm -rf "${BIN_STAGE}"
 else
-  echo "    Nota: toolchain Cargo non presente su questo host; incluso pacchetto sorgenti nativi multi-piattaforma."
+  echo "    Nota: compilatore 'gfortran' non presente su questo host; verificato shim C11 e incluso pacchetto sorgenti Fortran."
 fi
 
 echo "==> [3/4] Estrazione note di rilascio da CHANGELOG.md..."
@@ -53,7 +41,7 @@ const md = fs.readFileSync("CHANGELOG.md", "utf8");
 const esc = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const re = new RegExp(`## \\[${esc}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\[|$)`);
 const m = md.match(re);
-const header = `# ACG ERP v${ver} — Note di Rilascio\n\n`;
+const header = `# ACG ERP Fortran v${ver} — Note di Rilascio\n\n`;
 const body = m ? m[0].trim() : `Rilascio v${ver} — consultare CHANGELOG.md.`;
 fs.writeFileSync(out, header + body + "\n", "utf8");
 ' "${VERSION}" "${OUT_DIR}/RELEASE_NOTES.md"
@@ -80,5 +68,5 @@ echo "==> [4/4] Generazione checksum SHA256 e SHA512 e riepilogo artefatti..."
   fi
 )
 
-echo "==> Artefatti di release monolitici pronti in ${OUT_DIR}:"
+echo "==> Artefatti di release Fortran pronti in ${OUT_DIR}:"
 ls -lh "${OUT_DIR}"

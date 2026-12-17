@@ -92,6 +92,7 @@ async function startServer() {
       '/data',
       '/server',
       '/client',
+      '/fortran',
       '/rust-server',
       '/scripts',
       '/release-artifacts',

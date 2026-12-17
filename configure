@@ -1,56 +1,40 @@
 #!/usr/bin/env sh
-# Configuratore principale repository ACG ERP (Server Monolitico Rust su Socket IPC + Client Monolitico PDL)
+# Configuratore principale repository ACG ERP (Monolite Fortran 2018 su Socket IPC + Client PDL)
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 PREFIX="/usr/local"
 PROFILE="release"
-TARGET=""
-WITH_RUST_SERVER="yes"
+FC_OVERRIDE=""
+CC_OVERRIDE=""
 
 usage() {
   cat <<'EOF'
 Uso: ./configure [OPZIONI]
 
-Configura la compilazione locale nativa completa di ACG ERP in architettura monolitica Rust su Socket IPC (senza webserver, senza Docker):
-  - Server monolitico Rust su Unix/TCP Socket (./rust-server/ -> acg-server)
-  - Client terminale monolitico PDL su Socket (./client/ -> acg-pdl)
+Configura la compilazione locale nativa completa di ACG ERP in architettura monolitica Fortran 2018 su Socket IPC (senza webserver, senza Docker):
+  - Server monolitico Fortran su Unix/TCP Socket (./fortran/ -> bin/acg-server)
+  - Client terminale monolitico PDL su Socket (./fortran/ -> bin/acg-pdl)
+  - Suite di test unitari e di sicurezza Fortran + C11 (./fortran/ -> bin/acg-tests)
 
 Opzioni:
   --prefix=DIR          Directory di installazione (predefinita: /usr/local)
-  --release             Profilo ottimizzato release (predefinito)
-  --debug               Profilo debug
-  --target=TRIPLE       Target Rust per client e server
-  --with-rust-server    Abilita configurazione di rust-server/ (predefinito)
-  --without-rust-server Disabilita configurazione automatica di rust-server/
+  --release             Profilo ottimizzato release (-O2, predefinito)
+  --debug               Profilo debug (-g -O0 -fcheck=all)
+  --fc=COMPILATORE      Compilatore Fortran da utilizzare (predefinito: gfortran)
+  --cc=COMPILATORE      Compilatore C per shim socket/SHA-512 (predefinito: gcc)
   -h, --help            Mostra questo messaggio di aiuto
 EOF
 }
 
 for arg in "$@"; do
   case "$arg" in
-    --prefix=*)
-      PREFIX="${arg#*=}"
-      ;;
-    --release)
-      PROFILE="release"
-      ;;
-    --debug)
-      PROFILE="debug"
-      ;;
-    --target=*)
-      TARGET="${arg#*=}"
-      ;;
-    --with-rust-server)
-      WITH_RUST_SERVER="yes"
-      ;;
-    --without-rust-server)
-      WITH_RUST_SERVER="no"
-      ;;
-    -h|--help)
-      usage
-      exit 0
-      ;;
+    --prefix=*) PREFIX="${arg#*=}" ;;
+    --release) PROFILE="release" ;;
+    --debug) PROFILE="debug" ;;
+    --fc=*) FC_OVERRIDE="${arg#*=}" ;;
+    --cc=*) CC_OVERRIDE="${arg#*=}" ;;
+    -h|--help) usage; exit 0 ;;
   esac
 done
 
@@ -62,26 +46,31 @@ case "$PREFIX" in
 esac
 
 HOST_OS="$(uname -s 2>/dev/null || echo Unknown)"
-CARGO_BIN="$(command -v cargo 2>/dev/null || true)"
-RUSTC_BIN="$(command -v rustc 2>/dev/null || true)"
+FC_BIN="${FC_OVERRIDE:-$(command -v gfortran 2>/dev/null || true)}"
+CC_BIN="${CC_OVERRIDE:-$(command -v gcc 2>/dev/null || command -v cc 2>/dev/null || true)}"
 DOCKER_BIN="$(command -v docker 2>/dev/null || true)"
 NODE_BIN="$(command -v node 2>/dev/null || true)"
 NPM_BIN="$(command -v npm 2>/dev/null || true)"
 NPX_BIN="$(command -v npx 2>/dev/null || true)"
 
+if [ "${PROFILE}" = "debug" ]; then
+  FFLAGS_VAL="-g -O0 -fcheck=all -std=f2018 -Wall -Wextra -Werror -cpp -Jbuild/mod -Ibuild/mod"
+else
+  FFLAGS_VAL="-O2 -std=f2018 -Wall -Wextra -Werror -cpp -Jbuild/mod -Ibuild/mod"
+fi
+
 cat > "${SCRIPT_DIR}/config.mk" <<EOF
 # Generato automaticamente da ./configure - non modificare manualmente
 PREFIX := ${PREFIX}
 PROFILE := ${PROFILE}
-TARGET := ${TARGET}
 HOST_OS := ${HOST_OS}
-CARGO := ${CARGO_BIN}
-RUSTC := ${RUSTC_BIN}
+FC := ${FC_BIN}
+CC := ${CC_BIN}
+FFLAGS := ${FFLAGS_VAL}
 DOCKER := ${DOCKER_BIN}
 NODE := ${NODE_BIN}
 NPM := ${NPM_BIN}
 NPX := ${NPX_BIN}
-WITH_RUST_SERVER := ${WITH_RUST_SERVER}
 EOF
 
 # Attivazione automatica template e hook Git per messaggi di commit in italiano
@@ -95,16 +84,10 @@ if [ -d "${SCRIPT_DIR}/.git" ] && command -v git >/dev/null 2>&1; then
   fi
 fi
 
-echo "Configurazione compilazione locale ACG ERP (Monolith Rust Socket) completata:"
-echo "  Sistema host   : ${HOST_OS}"
-echo "  Cargo / Rustc  : ${CARGO_BIN:-NON TROVATO (installare rustup.rs per compilare acg-server e acg-pdl)}"
-echo "  Docker         : ${DOCKER_BIN:-non rilevato [opzionale, non necessario]}"
-echo "  File creato    : ${SCRIPT_DIR}/config.mk"
-echo ""
-
-sh "${SCRIPT_DIR}/client/configure" --prefix="${PREFIX}" "--${PROFILE}" ${TARGET:+--target="${TARGET}"}
-
-if [ "${WITH_RUST_SERVER}" != "no" ] && [ -f "${SCRIPT_DIR}/rust-server/configure" ]; then
-  echo ""
-  sh "${SCRIPT_DIR}/rust-server/configure" --prefix="${PREFIX}" "--${PROFILE}" ${TARGET:+--target="${TARGET}"}
-fi
+echo "Configurazione compilazione locale ACG ERP (Monolith Fortran 2018 + Socket IPC) completata:"
+echo "  Sistema host       : ${HOST_OS}"
+echo "  Compilatore Fortran: ${FC_BIN:-NON TROVATO (installare gfortran / GCC Fortran)}"
+echo "  Compilatore C11    : ${CC_BIN:-NON TROVATO}"
+echo "  Profilo            : ${PROFILE}"
+echo "  Docker             : ${DOCKER_BIN:-non rilevato [opzionale, non necessario]}"
+echo "  File creato        : ${SCRIPT_DIR}/config.mk"

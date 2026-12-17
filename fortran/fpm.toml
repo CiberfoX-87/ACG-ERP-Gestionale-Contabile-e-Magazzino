@@ -1,0 +1,25 @@
+# Manifest Fortran Package Manager (fpm) per ACG ERP Fortran 2018 Monolith
+name = "acg-erp-fortran"
+version = "3.0.0"
+license = "Apache-2.0"
+author = "ACG ERP Contributors"
+maintainer = "security@acg-erp.example"
+copyright = "Copyright 2026 ACG ERP Contributors"
+
+[library]
+source-dir = "common"
+
+[[executable]]
+name = "acg-server"
+source-dir = "server"
+main = "acg_server_main.f90"
+
+[[executable]]
+name = "acg-pdl"
+source-dir = "client"
+main = "acg_client_main.f90"
+
+[[test]]
+name = "acg-tests"
+source-dir = "tests"
+main = "acg_test_suite.f90"

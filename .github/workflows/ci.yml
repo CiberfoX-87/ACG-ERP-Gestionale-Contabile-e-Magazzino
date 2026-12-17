@@ -1,5 +1,5 @@
-# Workflow CI: compilazione locale Node/TypeScript, Client PDL & Server Rust su Linux/Windows/macOS e Docker opzionale
-name: CI - Compilazione Locale, Test, Sicurezza & Docker (Opzionale)
+# Workflow CI: compilazione locale Fortran 2018 (Linux/Windows/macOS), Node/TypeScript e Docker opzionale
+name: CI - Compilazione Locale Fortran, Test, Sicurezza & Docker (Opzionale)
 
 on:
   push:
@@ -42,8 +42,8 @@ jobs:
           npm run build
           npm run build:server
 
-  rust-monolith-ci:
-    name: Compilazione Locale Client PDL (${{ matrix.os }}) & Server Rust
+  fortran-monolith-ci:
+    name: Compilazione Locale Fortran 2018 (${{ matrix.os }}) — Server, Client PDL & Test
     strategy:
       fail-fast: false
       matrix:
@@ -52,41 +52,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Verifica allineamento crate condiviso acg_shared (server/client)
+      - name: Installazione toolchain gfortran/gcc su Ubuntu Linux
         if: runner.os == 'Linux'
-        run: diff -ru rust-server/crates/shared client/crates/shared
-
-      - name: Verifica formattazione, Clippy e test Socket Server Monolitico (rust-server)
-        working-directory: rust-server
         run: |
-          cargo fmt --all -- --check || echo "::warning::Verifica stile cargo fmt su rust-server segnalata"
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo test --workspace
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gfortran gcc make
 
-      - name: Verifica formattazione, Clippy e test Client Monolitico PDL (client)
-        working-directory: client
+      - name: Installazione toolchain gfortran/gcc su macOS
+        if: runner.os == 'macOS'
         run: |
-          cargo fmt --all -- --check || echo "::warning::Verifica stile cargo fmt su client segnalata"
-          cargo clippy --workspace --all-targets -- -D warnings
-          cargo test --workspace
+          brew install gcc
+          GFORTRAN_BIN="$(command -v gfortran || command -v gfortran-14 || command -v gfortran-13)"
+          echo "FC=${GFORTRAN_BIN}" >> "$GITHUB_ENV"
 
-      - name: Build release locale acg-server e acg-pdl
+      - name: Installazione toolchain MinGW-w64 gfortran su Windows
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc-fortran
+            mingw-w64-x86_64-gcc
+            make
+
+      - name: Compilazione e test Fortran + Shim Socket IPC su Linux/macOS
+        if: runner.os != 'Windows'
         run: |
-          cargo build --release --manifest-path rust-server/Cargo.toml --bin acg-server
-          cargo build --release --manifest-path client/Cargo.toml --bin acg-pdl
+          sh ./configure --release
+          make -C fortran server client test
+          ./fortran/bin/acg-pdl --smoke-test --socket=unix:///tmp/nonexistent-ci.sock
+
+      - name: Compilazione e test Fortran + Winsock2 su Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          make -C fortran server client OS=Windows_NT
+          ./fortran/bin/acg-pdl.exe --smoke-test --socket=tcp://127.0.0.1:19443
 
   docker-optional-ci:
-    name: Verifica Immagine Docker Opzionale Server Socket
+    name: Verifica Immagine Docker Opzionale Server Fortran & Web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build immagine Docker opzionale Server Rust (Socket TCP 9443)
-        run: docker build -t acg-server-monolith:ci -f rust-server/deploy/Dockerfile.server rust-server
+      - name: Build immagine Docker opzionale Server Monolitico Fortran (Socket TCP 9443)
+        run: docker build -t acg-server-fortran:ci -f Dockerfile.fortran .
 
       - name: Build immagine Docker opzionale Node/Web
         run: docker build -t acg-erp-web:ci -f Dockerfile .
