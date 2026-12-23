@@ -59,7 +59,7 @@ contains
         err_msg = 'Gli importi Dare e Avere non possono essere negativi.'
         return
       end if
-      if (lines(i)%debit == 0.0_wp .and. lines(i)%credit == 0.0_wp) then
+      if (abs(lines(i)%debit) < 0.005_wp .and. abs(lines(i)%credit) < 0.005_wp) then
         err_msg = 'Ogni riga deve avere un importo positivo in Dare o Avere.'
         return
       end if
