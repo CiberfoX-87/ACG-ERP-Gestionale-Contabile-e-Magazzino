@@ -90,7 +90,19 @@ jobs:
           export PATH="/ucrt64/bin:$PATH"
           make -C fortran server client OS=Windows_NT
           ls -la fortran/bin
-          ./fortran/bin/acg-pdl.exe --smoke-test --socket=tcp://127.0.0.1:19443
+          objdump -p fortran/bin/acg-pdl.exe | grep -i "DLL Name" || true
+          ldd fortran/bin/acg-pdl.exe || true
+
+      - name: Smoke test acg-pdl.exe su Windows (PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & ".\fortran\bin\acg-pdl.exe" --smoke-test --socket=tcp://127.0.0.1:19443
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            Write-Host ("acg-pdl.exe exit code: {0} (0x{0:X8})" -f $code)
+            exit $code
+          }
 
   docker-optional-ci:
     name: Verifica Immagine Docker Opzionale Server Fortran & Web
