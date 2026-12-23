@@ -5,12 +5,11 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* bun.lock* ./
-RUN npm ci
+RUN if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
 
 COPY tsconfig.json vite.config.ts index.html metadata.json ./
 COPY src ./src
 COPY server.ts ./
-COPY server ./server
 COPY config ./config
 
 RUN npm run build \

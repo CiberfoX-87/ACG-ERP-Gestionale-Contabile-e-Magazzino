@@ -70,7 +70,7 @@ test:
 		$(MAKE) -C fortran test-shim CC="$(CC)"; \
 	fi
 	@if [ -n "$(NPX)" ] && [ -x "$(NPX)" ] && [ -d "node_modules" ]; then \
-		$(NPX) --yes tsx --test src/utils/*.test.ts server/*.test.ts; \
+		$(NPX) --yes tsx --test acg-erp.test.ts; \
 	fi
 
 install: server-fortran client-fortran

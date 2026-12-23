@@ -58,7 +58,7 @@ set "CLIENT_MODS=client\acg_menu_tree.f90 client\acg_pdl_config.f90 client\acg_t
 
 if /I "%ACTION%"=="test" (
     echo [ACG ERP] Esecuzione suite test Fortran 2018 + Winsock2...
-    gfortran %FFLAGS% %COMMON_F90% %SERVER_MODS% client\acg_menu_tree.f90 tests\acg_test_suite.f90 build\acg_socket_shim.o -o bin\acg-tests.exe -lws2_32
+    gfortran %FFLAGS% %COMMON_F90% %SERVER_MODS% client\acg_menu_tree.f90 tests\acg_test_suite.f90 build\acg_socket_shim.o -o bin\acg-tests.exe -static -static-libgfortran -static-libgcc -lws2_32
     if errorlevel 1 goto :fail
     bin\acg-tests.exe
     if errorlevel 1 goto :fail
@@ -67,11 +67,11 @@ if /I "%ACTION%"=="test" (
 )
 
 echo [ACG ERP] Compilazione Server Monolitico Fortran ^(acg-server.exe^)...
-gfortran %FFLAGS% %COMMON_F90% %SERVER_MODS% server\acg_server_main.f90 build\acg_socket_shim.o -o bin\acg-server.exe -lws2_32
+gfortran %FFLAGS% %COMMON_F90% %SERVER_MODS% server\acg_server_main.f90 build\acg_socket_shim.o -o bin\acg-server.exe -static -static-libgfortran -static-libgcc -lws2_32
 if errorlevel 1 goto :fail
 
 echo [ACG ERP] Compilazione Client PDL Fortran ^(acg-pdl.exe^)...
-gfortran %FFLAGS% %COMMON_F90% %CLIENT_MODS% client\acg_client_main.f90 build\acg_socket_shim.o -o bin\acg-pdl.exe -lws2_32
+gfortran %FFLAGS% %COMMON_F90% %CLIENT_MODS% client\acg_client_main.f90 build\acg_socket_shim.o -o bin\acg-pdl.exe -static -static-libgfortran -static-libgcc -lws2_32
 if errorlevel 1 goto :fail
 
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
