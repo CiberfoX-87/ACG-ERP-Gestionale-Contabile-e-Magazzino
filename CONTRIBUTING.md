@@ -36,7 +36,7 @@ Formati consigliati: `feat(fortran): ...`, `fix(socket): ...`, `sicurezza(audit)
 
 ---
 
-## 3. Verifiche Prima della Pull Request
-1. `make -C fortran test-shim` (e `make -C fortran server client test` dove `gfortran` è disponibile)
-2. `bun install --frozen-lockfile && bun audit && npm run lint && npm test && npm run build:all`
+## 3. Verifiche Prima della Pull Request o del Rilascio
+1. `sh ./releaser.sh 3.1.0 --dry-run` (esegue `bun audit`, `npm run lint`, `npm test`, `npm run build:all`, `test-shim`, `ASan/UBSan`, packaging e verifica `SHA256SUMS`/`SHA512SUMS`; consultare `RELEASE.md`).
+2. `make -C fortran server client test` sugli host in cui è installato `gfortran`.
 3. Non introdurre file TypeScript sparsi o nuove librerie runtime esterne senza motivazione approvata: logica backend in `/server.ts`, logica frontend condivisa in `/src/App.tsx` e test in `/acg-erp.test.ts`.

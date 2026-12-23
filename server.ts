@@ -8789,7 +8789,10 @@ const BLOCKED_PREFIXES = [
   '/license',
   '/code_of_conduct.md',
   '/security.md',
+  '/release.md',
+  '/releaser.sh',
   '/dockerfile',
+  '/dockerfile.fortran',
   '/docker-compose.yml',
   '/.dockerignore',
 ];
@@ -8919,9 +8922,13 @@ export function createAppRequestHandler(customDeps?: AppServerDeps): (req: http.
     const method = (req.method || 'GET').toUpperCase();
     const rawUrl = req.url || '/';
     const rawPath = rawUrl.split(/[?#]/)[0] || '/';
-    let rawDecodedPath: string;
+    let rawDecodedPath = rawPath;
     try {
-      rawDecodedPath = decodeURIComponent(rawPath);
+      for (let pass = 0; pass < 3; pass += 1) {
+        const next = decodeURIComponent(rawDecodedPath);
+        if (next === rawDecodedPath) break;
+        rawDecodedPath = next;
+      }
     } catch {
       sendJson(res, 400, { ok: false, code: 'CPF9110', error: 'CPF9110: Percorso richiesta malformato.' });
       return;

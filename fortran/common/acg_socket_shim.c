@@ -1,10 +1,11 @@
 /*
  * Shim portabile C11 per ACG ERP Fortran 2018 Monolith:
- * - Socket IPC nativo (Unix Domain Socket su POSIX & TCP Socket su Linux/macOS/Windows)
+ * - Socket IPC nativo (Unix Domain Socket su POSIX & TCP Winsock2 su Linux/macOS/Windows UCRT64)
  * - Framing binario [u32 big-endian][payload] con limite anti-DoS/OOM (2 MiB)
  * - Timeout I/O socket (30s) e limite connessioni concorrenti (256)
+ * - Gestione segnali portabile (<signal.h> comune, _WIN32_WINNT 0x0601 su Windows)
  * - Crittografia FIPS 180-4 SHA-512 e HMAC-SHA512 + confronto a tempo costante
- * - Scrittura atomica sicura su file con permessi ristretti 0600
+ * - Scrittura atomica sicura su file con permessi ristretti 0600 (POSIX)
  */
 
 #if !defined(_WIN32)

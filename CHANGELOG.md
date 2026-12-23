@@ -20,15 +20,27 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
 - **Crittografia Nativa Node.js (`QuantumCryptoService`)**:
   - Sostituito `@noble/post-quantum` con primitive standard `node:crypto`: **`X25519` (RFC 7748)** + **`HKDF-SHA512`**, **`Ed25519` (RFC 8032)**, **`AES-256-GCM`** con AAD e **`SHA3-512` / `HMAC-SHA3-512`**, mantenendo il self-test interattivo nella schermata `SEC950R` (`F10`).
 
+- **Releaser Automatico & Guida Rilascio (`releaser.sh`, `RELEASE.md`)**:
+  - Aggiunti script eseguibile `releaser.sh` (controlli pre-release `bun audit`, `npm run lint`, `npm test`, `npm run build:all`, `test-shim`, `ASan/UBSan`, packaging, verifica `sha256sum`/`sha512sum` e tag Git annotato opzionale `--tag`/`--push`) e documentazione `RELEASE.md`.
+- **Riparazione Completa CI Multipiattaforma Fortran 2018 & Docker**:
+  - `fortran/common/acg_socket_shim.c`: spostato `#include <signal.h>` nella sezione comune (fix `sig_atomic_t` su Windows) e aggiunto `#define _WIN32_WINNT 0x0601` per Winsock2/`inet_ntop`.
+  - `fortran/Makefile` e `client/windows/build-windows.bat`: caricato `../config.mk`, sostituiti i default `f77`/`cc` di GNU Make con `gfortran`/`gcc`, aggiunto linking statico Windows `-static -static-libgfortran -static-libgcc -Wl,--stack,16777216 -lws2_32` e migrato CI/Release Windows a **MSYS2 UCRT64**.
+  - `fortran/client/acg_menu_tree.f90`: rimossa chiamata ricorsiva non dichiarata in `get_menu_node`.
+  - `fortran/client/acg_client_main.f90`, `fortran/server/acg_server_main.f90`, `fortran/tests/acg_test_suite.f90`: allocati su heap (`allocatable`) `erp_state_t` (~4 MB) e `audit_logger_t` (~0,35 MB), risolvendo `-Werror=surprising` su Linux e `STATUS_STACK_OVERFLOW` (`0xC00000FD`) su Windows.
+  - `fortran/server/acg_vault.f90` e `fortran/client/acg_pdl_config.f90`: rimossi i descrittori `/` dalle `write` interne su stringa scalare (fix runtime `End of file`).
+  - `fortran/common/acg_seed.f90` e `fortran/tests/acg_test_suite.f90`: corrette le cifre di controllo dei 6 codici barcode GS1 EAN-13 di seed (`8012345000012` ecc.).
+  - `Dockerfile`, `Makefile` e `package.json`/`bun.lock`: rimosso `COPY server ./server`, allineato `esbuild` a `^0.28.0` per risolvere il peer conflict con `vite@8`, aggiornato il target `test` in `Makefile` verso `acg-erp.test.ts` e aggiunti `fortran/bin/` e `fortran/build/` a `.gitignore`.
+
 ### Rimosso
 - Rimosse da `package.json` e `bun.lock` tutte le **12 dipendenze runtime/type non-toolchain**: `express`, `dotenv`, `nodemailer`, `@noble/post-quantum`, `jspdf`, `jspdf-autotable`, `@google/genai`, `dompurify`, `lucide-react`, `motion`, `@types/express`, `@types/nodemailer`.
 
 ### Sicurezza
-- **Controllo percorsi pre-normalizzazione (`server.ts`)**: estrazione e decodifica del percorso grezzo prima di `new URL(...)`, bloccando con HTTP `403 CPF9109` anche le sequenze codificate `/%2e%2e/` e i file interni (`.env`, `server.ts`, `acg-erp.test.ts`, `package.json`, `fortran/`), e restituendo HTTP `400 CPF9110` per URL malformati (`/%zz`).
+- **Controllo percorsi multi-passaggio pre-normalizzazione (`server.ts`)**: estrazione e decodifica iterativa (fino a 3 passaggi) del percorso grezzo prima di `new URL(...)`, bloccando con HTTP `403 CPF9109` sequenze codificate singole e doppie (`/%2e%2e/`, `/%252e%252e/`), `releaser.sh`, `RELEASE.md`, `Dockerfile.fortran` e file interni (`.env`, `server.ts`, `acg-erp.test.ts`, `package.json`, `fortran/`), e restituendo HTTP `400 CPF9110` per URL malformati (`/%zz`).
 - **Normalizzazione IPv6 nei filtri indirizzi remoti (`server.ts`)**: rimozione sistematica delle parentesi quadre `[...]` da `URL.hostname` prima della verifica IP su `assertSafeExternalRestUrl` e `ExternalApiService.upsertConnector`, prevenendo bypass su indirizzi IPv6 mappati come `[::ffff:7f00:1]`.
 - **Correzione dot-stuffing SMTP (`server.ts`)**: normalizzazione CRLF in singolo passaggio `.replace(/\r\n|\r|\n/g, '\r\n')` prima del prefisso `.` per evitare doppie interruzioni di riga.
 - **Codice stato HTTP GDPR (`CPF9504`)**: restituzione coerente di HTTP `400` sulle richieste di pseudonimizzazione/portabilità non valide.
-- **Verifiche end-to-end 3.1.0**: `21/21` test `acg-erp.test.ts` superati, `bun audit` pulito (`0` vulnerabilità su `141` pacchetti toolchain), build `vite` + `esbuild` verdi, `5/5` test C11 `acg-shim-test` superati, sonde HTTP live e verifica visiva headless Chromium su `ACG000M`, `SEC950R` (`X25519 + Ed25519`) e anteprima PDF `SDI500R` senza errori in console.
+- **Verifiche di sicurezza & audit 3.1.0**: `bun audit` pulito (`0` vulnerabilità su `141` pacchetti), `21/21` test `acg-erp.test.ts` superati, `5/5` test C11 `acg-shim-test` superati **anche con `AddressSanitizer` e `UndefinedBehaviorSanitizer` (`-fsanitize=address,undefined`)**, scansione statica sink pulita, sonde HTTP live (`403` su file interni e traversal codificato, `400` su `%zz`, `401` su endpoint admin, `413 CPF8010` su payload `> 2 MiB`, nessun header `Access-Control-Allow-Origin` su origini esterne) e build `vite` + `esbuild` verdi.
+- **Nota trasparente composizione codice**: i sorgenti nativi `fortran/` sono 100% Fortran 2018 + C11 (`4.110` righe `.f90` + `687` righe `.c`, 14,6% del repo); il runtime web/anteprima in `server.ts`, `acg-erp.test.ts`, `vite.config.ts` e `src/` costituisce il restante 84,8% (`27.940` righe `.ts`/`.tsx`).
 
 ---
 

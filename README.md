@@ -9,7 +9,9 @@
 Sistema gestionale aziendale open source distribuito in **doppia architettura a zero librerie esterne**:
 
 1. **Monolite Fortran 2018 su Socket IPC nativi** (`fortran/`, `gfortran` + shim C11 `iso_c_binding`): eseguibili `acg-server` e `acg-pdl` su `unix://` / `tcp://`, senza alcun webserver HTTP.
-2. **Runtime TypeScript / Node.js auto-contenuto** (`server.ts`, `src/App.tsx`, `acg-erp.test.ts`): tutti i file TypeScript separati e tutte le librerie runtime di terze parti sono stati eliminati e integrati nativamente con moduli standard Node.js (`node:http`, `node:net`, `node:tls`, `node:crypto`) e motore binario `%PDF-1.4` puro in TypeScript.
+2. **Runtime TypeScript / Node.js auto-contenuto** (`server.ts`, `src/App.tsx`, `acg-erp.test.ts`): tutti i 25 moduli TypeScript separati e le 12 librerie runtime di terze parti sono stati eliminati e integrati nativamente con moduli standard Node.js (`node:http`, `node:net`, `node:tls`, `node:crypto`) e motore binario `%PDF-1.4` puro in TypeScript.
+
+> **Composizione attuale del repository**: la cartella `fortran/` contiene esclusivamente Fortran 2018 e C11 (`4.110` righe `.f90` + `687` righe `.c`, pari al **14,6%** del repository totale), mentre il layer web di anteprima Node/React (`server.ts`, `acg-erp.test.ts`, `vite.config.ts`, `src/`) rappresenta il **84,8%** (`27.940` righe `.ts`/`.tsx`).
 
 ---
 
@@ -61,6 +63,8 @@ Nella release **3.1.0** l'intera superficie applicativa Node.js/React è stata c
 │   └── tests/                 # Suite test Fortran (`acg_test_suite.f90`) e C11 (`acg_shim_test.c`)
 ├── client/                    # Script di build specifici per piattaforma: linux/, windows/, apple/
 ├── Dockerfile.fortran         # Immagine Docker opzionale multi-stage per acg-server Fortran
+├── releaser.sh                # Releaser automatico (audit, ASan/UBSan, test, archivi, checksum, tag)
+├── RELEASE.md                 # Guida al rilascio e verifica integrità SHA256/SHA512
 ├── scripts/build-release.sh   # Impacchettatore release locale + checksum SHA256/SHA512
 └── .github/workflows/         # CI/Release multipiattaforma (Fortran + Node/Bun + Docker opzionale)
 ```
@@ -119,19 +123,24 @@ Tasti funzione sempre attivi: `F1` Guida, `F2` Log Audit, `F3` Menu Principale/P
 
 - **Zero librerie runtime di terze parti**: superficie di attacco supply-chain ridotta al minimo; `bun audit` riporta zero vulnerabilità note sui 141 pacchetti di toolchain verificati.
 - **Zero superficie HTTP nel monolite Fortran**: `acg-server` e `acg-pdl` comunicano esclusivamente su Socket Unix (`0660`) o TCP con framing `[u32 BE][payload]` limitato a `2 MiB`, timeout `30s` e tetto di `256` connessioni simultanee (`CPF8016`).
-- **Protezione percorsi & indirizzi nel server Node.js (`server.ts`)**: decodifica e verifica dei percorsi prima della normalizzazione URL (blocco HTTP `403` su file interni e sequenze codificate `/%2e%2e/`, HTTP `400` su percent-encoding malformato), stripping delle parentesi quadre su indirizzi IPv6 per il filtro di indirizzi locali/privati/metadata sui connettori REST ed endpoint OAuth2, dot-stuffing SMTP in singolo passaggio CRLF.
+- **Protezione percorsi & indirizzi nel server Node.js (`server.ts`)**: decodifica iterativa (fino a 3 passaggi) e verifica dei percorsi prima della normalizzazione URL (blocco HTTP `403 CPF9109` su file interni, `releaser.sh`, `RELEASE.md`, `Dockerfile.fortran` e sequenze singola/doppia codifica `/%2e%2e/` e `/%252e%252e/`; HTTP `400 CPF9110` su percent-encoding malformato), limite body JSON `2 MiB` (HTTP `413 CPF8010`), stripping delle parentesi quadre su indirizzi IPv6 per il filtro di indirizzi locali/privati/metadata sui connettori REST ed endpoint OAuth2, dot-stuffing SMTP in singolo passaggio CRLF.
+- **Verifiche Difensive Memoria & Codice**: `acg_socket_shim.c` verificato senza anomalie con `gcc -O1 -g -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined` (ASan/UBSan), `5/5` test IPC/SHA-512 C11 superati, `21/21` test `acg-erp.test.ts` superati, `0` vulnerabilità note da `bun audit` (`141` pacchetti).
 - **Fail-Closed & Tempo Costante**: `ACG_PDL_TOKEN` obbligatorio (>= 16 caratteri), confronto token/password a tempo costante (`acg_ct_eq` / `crypto.timingSafeEqual`), blocco brute-force `CPF9108` dopo 5 errori, header di sicurezza HTTP (`nosniff`, `no-referrer`, `SAMEORIGIN`, `no-store` su `/api/*`) e controllo privilegi amministrativi su `RESET_SYSTEM`, `POST /api/system/reset` e log `SYS_ADMIN`.
 - **Integrità e Crittografia**: FIPS 180-4 **SHA-512** / **HMAC-SHA512** sul monolite Fortran; **`X25519` (RFC 7748) + `Ed25519` (RFC 8032) + `HKDF-SHA512` + `AES-256-GCM` + `SHA3-512`** nativi Node.js sul vault atomico `0600` e sulla catena log audit `APP` / `SYS_ADMIN`.
 - **Conformità GDPR & NIS2**: error code `CPF9504` (HTTP `400`) sui parametri non validi, esportazione portabilità Art. 15/20 protetta da ruolo admin, pseudonimizzazione Art. 17 con salvaguardia decennale Art. 2220 C.C. e matrice 10 controlli NIS2 Art. 21/23.
 
 ---
 
-## Uso Opzionale con Docker
+## Release & Uso Opzionale con Docker
 
 ```sh
+# Dry-run completo releaser (audit, test, ASan/UBSan, archivi, checksum)
+sh ./releaser.sh 3.1.0 --dry-run
+
+# Build Docker opzionale
 make docker-build
 ```
 
 ## Licenza & Governance
 
-Rilasciato sotto licenza **[Apache License 2.0](./LICENSE)**. Consultare [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md) e [`SECURITY.md`](./SECURITY.md).
+Rilasciato sotto licenza **[Apache License 2.0](./LICENSE)**. Consultare [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md), [`CONTRIBUTING.md`](./CONTRIBUTING.md), [`SECURITY.md`](./SECURITY.md) e [`RELEASE.md`](./RELEASE.md).
