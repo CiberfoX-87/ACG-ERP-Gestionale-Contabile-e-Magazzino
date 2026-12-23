@@ -15,9 +15,9 @@ jobs:
     name: Compilazione Locale Node.js / TypeScript & Test Sicurezza
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -50,7 +50,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Installazione toolchain gfortran/gcc su Ubuntu Linux
         if: runner.os == 'Linux'
@@ -108,7 +108,7 @@ jobs:
     name: Verifica Immagine Docker Opzionale Server Fortran & Web
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build immagine Docker opzionale Server Monolitico Fortran (Socket TCP 9443)
         run: docker build -t acg-server-fortran:ci -f Dockerfile.fortran .

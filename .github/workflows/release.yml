@@ -23,7 +23,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: meta
         shell: bash
@@ -40,7 +40,7 @@ jobs:
             echo "Rilascio ACG ERP Fortran v${VER}" > release-notes.md
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: release-notes
           path: release-notes.md
@@ -50,9 +50,9 @@ jobs:
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sh ./scripts/build-release.sh "${{ needs.prepare-notes.outputs.version }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: native-sources-bundle
           path: release-artifacts/v${{ needs.prepare-notes.outputs.version }}/acg-erp-native-sources-*.tar.gz
@@ -62,7 +62,7 @@ jobs:
     needs: prepare-notes
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installazione gfortran e compilazione binari
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gfortran gcc make
@@ -72,7 +72,7 @@ jobs:
           cp fortran/bin/acg-server fortran/bin/acg-pdl "$STAGE/"
           cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-x86_64
           path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-linux-x86_64.tar.gz
@@ -82,7 +82,7 @@ jobs:
     needs: prepare-notes
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -100,7 +100,7 @@ jobs:
           cp fortran/bin/acg-server.exe fortran/bin/acg-pdl.exe "$STAGE/"
           cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           zip -r "${STAGE}.zip" "$STAGE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
           path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-windows-x64.zip
@@ -110,7 +110,7 @@ jobs:
     needs: prepare-notes
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compilazione binari macOS Fortran
         run: |
           brew install gcc
@@ -120,7 +120,7 @@ jobs:
           cp fortran/bin/acg-server fortran/bin/acg-pdl "$STAGE/"
           cp fortran/server/acg-server.conf.example fortran/client/pdl-config.conf.example LICENSE README.md CHANGELOG.md CONTRIBUTING.md "$STAGE/"
           tar -czf "${STAGE}.tar.gz" "$STAGE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: macos
           path: acg-erp-fortran-v${{ needs.prepare-notes.outputs.version }}-macos-*.tar.gz
@@ -136,7 +136,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist-release
           merge-multiple: true
@@ -148,7 +148,7 @@ jobs:
           sha512sum *.tar.gz *.zip > SHA512SUMS.txt
 
       - name: Pubblicazione Release con Changelog in italiano
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           body_path: dist-release/release-notes.md
           draft: false
