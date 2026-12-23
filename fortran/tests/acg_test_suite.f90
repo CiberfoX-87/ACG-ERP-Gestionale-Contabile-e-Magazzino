@@ -68,7 +68,7 @@ contains
   end subroutine test_fiscal_validators
 
   subroutine test_accounting_and_warehouse()
-    type(erp_state_t)      :: st
+    type(erp_state_t), allocatable :: st
     type(bilancio_cee_t)   :: bil
     type(liquidazione_iva_t) :: iva
     type(warehouse_item_t) :: updated
@@ -77,6 +77,7 @@ contains
     logical                :: ok
     character(len=STR_LG)  :: msg
 
+    allocate(st)
     call init_seed_state(st)
     bil = compute_bilancio_cee(st)
     call assert_true(bil%quadratura, 'Quadratura Stato Patrimoniale Bilancio CEE seed')
@@ -98,6 +99,7 @@ contains
     call apply_stock_movement_cmp(st%items(1), MOV_CARICO, 60.0_wp, 40.50_wp, updated, ok, msg)
     call assert_true(ok .and. abs(updated%quantity - 200.0_wp) < 0.01_wp, &
       'Aggiornamento quantita e CMP carico magazzino')
+    deallocate(st)
   end subroutine test_accounting_and_warehouse
 
   subroutine test_menu_max_4_hierarchy()
@@ -150,9 +152,10 @@ contains
   end subroutine test_socket_validation_and_ssrf
 
   subroutine test_crypto_audit_and_auth()
-    type(audit_logger_t) :: logger
+    type(audit_logger_t), allocatable :: logger
     character(len=STR_HASH) :: h1, h2
 
+    allocate(logger)
     h1 = sha512_hex('abc')
     h2 = hmac_sha512_hex('chiave-segreta-acg-erp-2026-fortran', '04582910156')
     call assert_true(h1(1:12) == 'ddaf35a19361', 'Vettore NIST FIPS 180-4 SHA-512("abc")')
@@ -171,16 +174,18 @@ contains
 
     logger%records(1)%action = 'MANOMISSIONE'
     call assert_true(.not. verify_audit_chain(logger), 'Rilevamento manomissione Audit Log')
+    deallocate(logger)
   end subroutine test_crypto_audit_and_auth
 
   subroutine test_rpc_reset_requires_admin()
-    type(server_config_t) :: cfg
-    type(erp_state_t)     :: state
-    type(audit_logger_t)  :: logger
+    type(server_config_t)             :: cfg
+    type(erp_state_t),    allocatable :: state
+    type(audit_logger_t), allocatable :: logger
     character(len=:), allocatable :: resp
     logical :: stop_srv
     integer :: i
 
+    allocate(state, logger)
     cfg%pdl_token          = 'TokenSessionePdlSicuroAlmeno32Caratteri2026'
     cfg%admin_password     = 'PasswordAdminSuperComplessa2026!'
     cfg%hmac_key           = 'ChiaveHmacSegretaAlmeno32ByteCasualiPerTest2026'
@@ -209,10 +214,11 @@ contains
       'OP=RESET_SYSTEM|WS=PDL-01|USR=ADMIN01|TOK=PasswordAdminSuperComplessa2026!|ARG=', &
       '127.0.0.1', cfg, state, logger, resp, stop_srv)
     call assert_true(index(resp, 'CPC0999') > 0, 'RESET_SYSTEM consentito con credenziale admin valida')
+    deallocate(state, logger)
   end subroutine test_rpc_reset_requires_admin
 
   subroutine test_sdi_ddt_pdf_and_gdpr()
-    type(erp_state_t)      :: st
+    type(erp_state_t), allocatable :: st
     type(invoice_line_t)   :: rc_lines(1)
     type(invoice_record_t) :: inv_rc, inv_ddt
     type(ddt_record_t)     :: ddt
@@ -221,6 +227,7 @@ contains
     logical :: ok
     character(len=STR_LG) :: msg
 
+    allocate(st)
     call init_seed_state(st)
 
     ! Test Reverse Charge TD16 + FatturaPA XML escaping
@@ -252,6 +259,7 @@ contains
     call gdpr_pseudonymize_partner(st, 'p-cli-3', ok, msg)
     call assert_true(ok .and. st%partners(6)%anonymized_gdpr .and. len_trim(st%partners(6)%email) == 0, &
       'Pseudonimizzazione GDPR Art. 17 conservando storico contabile')
+    deallocate(st)
   end subroutine test_sdi_ddt_pdf_and_gdpr
 
 end program acg_test_suite
