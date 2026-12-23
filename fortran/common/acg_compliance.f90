@@ -278,11 +278,15 @@ contains
     end if
 
     ! Controllo intervallo RFC1918 172.16.0.0/12
+    b = 0
     if (index(host, '172.') == 1) then
-      read(host(5:index(host(5:), '.') + 3), *, iostat=ios) b
-      if (ios == 0 .and. b >= 16 .and. b <= 31) then
-        err_msg = 'CPF9203: Indirizzo privato 172.16-31.x.x non consentito.'
-        return
+      a = index(host(5:), '.')
+      if (a > 1) then
+        read(host(5:a + 3), *, iostat=ios) b
+        if (ios == 0 .and. b >= 16 .and. b <= 31) then
+          err_msg = 'CPF9203: Indirizzo privato 172.16-31.x.x non consentito.'
+          return
+        end if
       end if
     end if
     a = len_trim(host)

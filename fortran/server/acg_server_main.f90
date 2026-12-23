@@ -54,7 +54,8 @@ program acg_server_main
 
   active_connections = 0_i32
   stop_srv = .false.
-  do while (.not. stop_srv .and. c_acg_stop_requested() == 0_c_int32_t)
+  do while (.not. stop_srv)
+    if (c_acg_stop_requested() /= 0_c_int32_t) exit
     peer_buf = ''
     cli_handle = c_acg_sock_accept(srv_handle, peer_buf, 127_c_int32_t)
     if (cli_handle < 0_c_int64_t) then

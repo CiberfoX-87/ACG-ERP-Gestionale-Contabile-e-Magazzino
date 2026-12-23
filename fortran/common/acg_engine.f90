@@ -251,12 +251,18 @@ contains
       return
     end if
 
-    read(item%due_date(1:4), *, iostat=ios1) y1
-    read(item%due_date(6:7), *, iostat=ios1) m1
-    read(item%due_date(9:10), *, iostat=ios1) d1
-    read(ref_date(1:4), *, iostat=ios2) y2
-    read(ref_date(6:7), *, iostat=ios2) m2
-    read(ref_date(9:10), *, iostat=ios2) d2
+    y1 = 0; m1 = 0; d1 = 0
+    y2 = 0; m2 = 0; d2 = 0
+    ios1 = 1
+    ios2 = 1
+    if (len_trim(item%due_date) >= 10 .and. len_trim(ref_date) >= 10) then
+      read(item%due_date(1:4), *, iostat=ios1) y1
+      if (ios1 == 0) read(item%due_date(6:7), *, iostat=ios1) m1
+      if (ios1 == 0) read(item%due_date(9:10), *, iostat=ios1) d1
+      read(ref_date(1:4), *, iostat=ios2) y2
+      if (ios2 == 0) read(ref_date(6:7), *, iostat=ios2) m2
+      if (ios2 == 0) read(ref_date(9:10), *, iostat=ios2) d2
+    end if
     if (ios1 == 0 .and. ios2 == 0) then
       days_diff = (y1 - y2) * 365 + (m1 - m2) * 30 + (d1 - d2)
       if (days_diff <= 7) then
@@ -412,6 +418,9 @@ contains
     err_msg = ''
     imported_count = 0_i32
     rejected_count = 0_i32
+    ncols = 0
+    qty_val = 0.0_wp
+    cost_val = 0.0_wp
 
     if (index(file_path, '..') > 0) then
       err_msg = 'CPF9110: Percorso file CSV non valido.'

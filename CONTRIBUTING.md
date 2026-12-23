@@ -6,7 +6,7 @@ Grazie per contribuire a **ACG ERP** (`v3.1.0`). Il progetto offre sia il monoli
 
 ## 1. Compilazione e Test Locali
 
-Requisiti Fortran: `gfortran`, `gcc` e `make` (Linux `apt install gfortran gcc make`, Windows MSYS2 `mingw-w64-x86_64-gcc-fortran`, macOS `brew install gcc`).
+Requisiti Fortran: `gfortran`, `gcc` e `make` (Linux `apt install gfortran gcc make`, Windows MSYS2 UCRT64 `mingw-w64-ucrt-x86_64-gcc-fortran`, macOS `brew install gcc`).
 Requisiti Web/Node: Node.js `>= 22` o Bun.
 
 ```sh

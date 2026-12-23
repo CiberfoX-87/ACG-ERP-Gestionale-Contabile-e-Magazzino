@@ -18,7 +18,7 @@ set "OUT_DIR=%SCRIPT_DIR%bin\%CONFIG%-%ARCH%"
 where gfortran >nul 2>&1
 if errorlevel 1 (
     echo [ERRORE] Compilatore Fortran 'gfortran' non trovato nel PATH.
-    echo Installare MinGW-w64 / MSYS2 ^(pacman -S mingw-w64-x86_64-gcc-fortran^) o WinLibs.
+    echo Installare MSYS2 UCRT64 ^(pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-gcc make^) o WinLibs.
     exit /b 1
 )
 
@@ -52,7 +52,7 @@ echo [ACG ERP] Compilazione shim Winsock2 / SHA-512 C11...
 gcc -O2 -std=c11 -Wall -Wextra -Werror -c common\acg_socket_shim.c -o build\acg_socket_shim.o
 if errorlevel 1 goto :fail
 
-set "COMMON_F90=common\acg_kinds.f90 common\acg_models.f90 common\acg_compliance.f90 common\acg_crypto.f90 common\acg_seed.f90 common\acg_engine.f90 common\acg_protocol.f90"
+set "COMMON_F90=common\acg_kinds.f90 common\acg_models.f90 common\acg_compliance.f90 common\acg_crypto.f90 common\acg_seed.f90 common\acg_engine.f90 common\acg_sdi_ddt_pdf.f90 common\acg_protocol.f90"
 set "SERVER_MODS=server\acg_audit.f90 server\acg_vault.f90 server\acg_config.f90 server\acg_server_handler.f90"
 set "CLIENT_MODS=client\acg_menu_tree.f90 client\acg_pdl_config.f90 client\acg_tui.f90"
 

@@ -65,15 +65,15 @@ jobs:
           GFORTRAN_BIN="$(command -v gfortran || command -v gfortran-14 || command -v gfortran-13)"
           echo "FC=${GFORTRAN_BIN}" >> "$GITHUB_ENV"
 
-      - name: Installazione toolchain MinGW-w64 gfortran su Windows
+      - name: Installazione toolchain MSYS2 UCRT64 gfortran su Windows
         if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc-fortran
-            mingw-w64-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gcc-fortran
+            mingw-w64-ucrt-x86_64-gcc
             make
 
       - name: Compilazione e test Fortran + Shim Socket IPC su Linux/macOS

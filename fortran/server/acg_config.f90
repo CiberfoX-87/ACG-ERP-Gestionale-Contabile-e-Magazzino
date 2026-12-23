@@ -128,6 +128,8 @@ contains
     logical,               intent(out)   :: ok
     character(len=*),      intent(out)   :: err_code, err_msg
 
+    logical :: admin_match, pdl_match
+
     ok = .false.
     err_code = ''
     err_msg = ''
@@ -144,9 +146,10 @@ contains
         err_msg  = 'CPF9102: Autenticazione amministratore richiesta per questa operazione.'
         return
       end if
-      if (.not. (constant_time_equals(provided_tok, cfg%admin_password) .or. &
-                 (len_trim(cfg%pdl_token) >= 16 .and. &
-                  constant_time_equals(provided_tok, cfg%pdl_token)))) then
+      admin_match = constant_time_equals(provided_tok, cfg%admin_password)
+      pdl_match   = constant_time_equals(provided_tok, cfg%pdl_token)
+      if (.not. ((len_trim(cfg%admin_password) > 0 .and. admin_match) .or. &
+                 (len_trim(cfg%pdl_token) >= 16 .and. pdl_match))) then
         cfg%failed_admin_attempts = cfg%failed_admin_attempts + 1_i32
         err_code = 'CPF9102'
         err_msg  = 'CPF9102: Token o password amministratore non validi.'

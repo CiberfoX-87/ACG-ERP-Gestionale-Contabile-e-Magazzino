@@ -150,6 +150,7 @@ contains
       end if
       host_part = addr_part(1:colon_pos-1)
       port_part = addr_part(colon_pos+1:len_trim(addr_part))
+      port_val = 0
       read(port_part, *, iostat=ios) port_val
       if (ios /= 0 .or. port_val < 1 .or. port_val > 65535) then
         err_msg = 'CPF8034: Porta TCP non valida (atteso 1..65535).'

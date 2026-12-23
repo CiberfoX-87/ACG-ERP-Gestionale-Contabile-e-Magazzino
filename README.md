@@ -70,7 +70,7 @@ Nella release **3.1.0** l'intera superficie applicativa Node.js/React è stata c
 ## Requisiti di Sistema
 
 - **Monolite Fortran — Linux**: `gfortran`, `gcc`, `make` (`sudo apt install gfortran gcc make`).
-- **Monolite Fortran — Windows**: MSYS2 / MinGW-w64 (`pacman -S mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-gcc make`) oppure script `client\windows\build-windows.bat`.
+- **Monolite Fortran — Windows**: MSYS2 / UCRT64 (`pacman -S mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-gcc make`) oppure script `client\windows\build-windows.bat`.
 - **Monolite Fortran — Apple macOS**: `brew install gcc` e Xcode Command Line Tools (`client/apple/build-macos.sh`).
 - **Runtime Web Locale**: Node.js `>= 22` o Bun (`bun install --frozen-lockfile && npm test && npm run build:all`).
 

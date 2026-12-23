@@ -58,8 +58,8 @@ contains
     p = 1
     n = len_trim(clean)
     do i = 1, n
-      if (clean(i:i) == '\' .or. clean(i:i) == '(' .or. clean(i:i) == ')') then
-        out_str(p:p) = '\'
+      if (clean(i:i) == achar(92) .or. clean(i:i) == '(' .or. clean(i:i) == ')') then
+        out_str(p:p) = achar(92)
         out_str(p+1:p+1) = clean(i:i)
         p = p + 2
       else
@@ -502,7 +502,7 @@ contains
 
     character(len=8192) :: stream_txt, doc
     character(len=256) :: line_cmd, xref_line
-    integer :: i, y_pos, off(6), startxref_off, s_len
+    integer :: i, y_pos, off(5), startxref_off, s_len
     character(len=1) :: lf
 
     lf = achar(10)
@@ -513,7 +513,7 @@ contains
       '0 -24 Td' // lf
 
     y_pos = 740
-    do i = 1, min(nlines, 35)
+    do i = 1, min(int(nlines), 35)
       line_cmd = '(' // trim(pdf_escape_text(body_lines(i))) // ') Tj 0 -15 Td' // lf
       stream_txt = trim(stream_txt) // trim(line_cmd)
       y_pos = y_pos - 15
