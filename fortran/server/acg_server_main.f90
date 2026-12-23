@@ -12,16 +12,16 @@ program acg_server_main
   use acg_server_handler
   implicit none
 
-  type(server_config_t)   :: cfg
-  type(erp_state_t)       :: state
-  type(audit_logger_t)    :: logger
-  type(socket_endpoint_t) :: endpoint
-  integer(c_int64_t)      :: srv_handle, cli_handle
-  logical                 :: ok, stop_srv, eof
-  character(len=STR_LG)   :: err_msg
-  character(len=128)      :: peer_buf
-  character(len=:), allocatable :: req_payload, resp_payload
-  integer(i32)            :: nbytes, active_connections
+  type(server_config_t)              :: cfg
+  type(erp_state_t),    allocatable  :: state
+  type(audit_logger_t), allocatable  :: logger
+  type(socket_endpoint_t)            :: endpoint
+  integer(c_int64_t)                 :: srv_handle, cli_handle
+  logical                            :: ok, stop_srv, eof
+  character(len=STR_LG)              :: err_msg
+  character(len=128)                 :: peer_buf
+  character(len=:), allocatable      :: req_payload, resp_payload
+  integer(i32)                       :: nbytes, active_connections
 
   call load_server_config(cfg, ok, err_msg)
   if (.not. ok) then
@@ -35,6 +35,7 @@ program acg_server_main
     stop 1
   end if
 
+  allocate(state, logger)
   call init_seed_state(state)
   state%system_name = cfg%system_name
   call init_audit_logger(logger, 'data/acg-fortran-audit.log')

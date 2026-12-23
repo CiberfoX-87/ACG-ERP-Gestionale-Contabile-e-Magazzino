@@ -25,7 +25,7 @@ BIN_DIR   := bin
 
 ifeq ($(OS),Windows_NT)
   EXE_EXT := .exe
-  LD_SOCK := -static -static-libgfortran -static-libgcc -lws2_32
+  LD_SOCK := -static -static-libgfortran -static-libgcc -Wl,--stack,16777216 -lws2_32
 else
   EXE_EXT :=
   LD_SOCK :=

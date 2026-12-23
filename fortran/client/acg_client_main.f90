@@ -14,7 +14,7 @@ program acg_client_main
 
   type(pdl_config_t)      :: cfg
   type(socket_endpoint_t) :: endpoint
-  type(erp_state_t)       :: local_state
+  type(erp_state_t), allocatable :: local_state
   type(menu_node_t)       :: cur_node
   integer(c_int64_t)      :: sock_handle
   logical                 :: ok, eof, is_err, running, smoke_mode
@@ -49,6 +49,7 @@ program acg_client_main
     stop 1
   end if
 
+  allocate(local_state)
   call init_seed_state(local_state)
   sock_handle = connect_endpoint(endpoint)
   if (sock_handle < 0_c_int64_t) then
