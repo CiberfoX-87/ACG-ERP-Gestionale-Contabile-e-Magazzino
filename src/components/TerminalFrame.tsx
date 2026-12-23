@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import type { CompanyProfile, CustomizationProfile } from '../types/accounting';
-import type { ErpSessionInfo, TerminalMessage } from '../hooks/useErpClient';
-import { REFERENCE_TODAY } from '../data/seedData';
-import { formatItalianDate } from '../utils/italianCompliance';
+import type { CompanyProfile, CustomizationProfile } from '../App';
+import type { ErpSessionInfo, TerminalMessage } from '../App';
+import { REFERENCE_TODAY } from '../App';
+import { formatItalianDate } from '../App';
 
 export interface FunctionKeyDef {
   key: string; // es. 'F3', 'F5', 'F6', 'F10', 'F12'

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { GeneratedPdfDocument } from '../utils/pdfEngine';
+import type { GeneratedPdfDocument } from '../App';
 
 export type DocumentPreviewPayload =
   | { kind: 'PDF'; pdf: GeneratedPdfDocument }

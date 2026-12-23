@@ -1,21 +1,21 @@
 import React from 'react';
-import type { AccountingState } from '../types/accounting';
+import type { AccountingState } from '../App';
 import {
   computeAccountBalances,
   computeBilancioCEE,
   computeLiquidazioneIva,
   computeScheduleSummary,
   computeWarehouseValuation,
-} from '../utils/accountingEngine';
-import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
-import { REFERENCE_TODAY } from '../data/seedData';
+} from '../App';
+import { formatEuro, formatItalianDate } from '../App';
+import { REFERENCE_TODAY } from '../App';
 import {
   ErpRoute,
   MenuId,
   MenuItemDef,
   getMenuBreadcrumb,
   getMenuNode,
-} from '../utils/menuTree';
+} from '../App';
 
 export type { ErpRoute };
 

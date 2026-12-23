@@ -4,6 +4,34 @@ Tutte le modifiche rilevanti del progetto **ACG ERP** sono documentate in questo
 
 ---
 
+## [3.1.0] - 2026-12-23
+
+### Aggiunto & Consolidato
+- **Eliminazione e Integrazione Totale dei File TypeScript Separati**:
+  - Integrati tutti i 25 moduli TypeScript separati in soli **3 file auto-contenuti**: `/server.ts` (server HTTP nativo completo), `/src/App.tsx` (core frontend, dati, motori puri, albero menu e PDF binario) e `/acg-erp.test.ts` (suite unificata di 21 test automatici).
+  - Rimossi i 25 file standalone e le directory vuote (`server/`, `src/types/`, `src/data/`, `src/hooks/`, `src/utils/`), mantenendo le schermate e i componenti in `src/screens/` e `src/components/`.
+- **Modulo Nativo FatturaPA XML, DDT e PDF in Fortran 2018 (`fortran/common/acg_sdi_ddt_pdf.f90`)**:
+  - Estesi `fortran/common/acg_kinds.f90`, `acg_models.f90`, `fortran/server/acg_server_handler.f90`, `fortran/tests/acg_test_suite.f90`, `fortran/Makefile` e `fortran/fpm.toml` per la generazione documentale nativa nel monolite Fortran.
+- **Motore PDF Binario Puro (`SimplePdfWriter`) in `/src/App.tsx`**:
+  - Generazione nativa di documenti `%PDF-1.4` multi-pagina con paginazione automatica per fatture di cortesia, DDT, prima nota, mastrini, bilancio CEE, liquidazione IVA e inventario senza alcuna libreria esterna.
+- **Client `SmtpClient` e Router HTTP Nativi in `/server.ts`**:
+  - Sostituito `nodemailer` con `SmtpClient` su `node:net`/`node:tls` (EHLO, STARTTLS/TLS, AUTH LOGIN, sanitizzazione header CRLF, dot-stuffing RFC 5321).
+  - Sostituiti `express` e `dotenv` con router nativo `node:http` (`createAppRequestHandler`) e loader `.env` integrato.
+- **Crittografia Nativa Node.js (`QuantumCryptoService`)**:
+  - Sostituito `@noble/post-quantum` con primitive standard `node:crypto`: **`X25519` (RFC 7748)** + **`HKDF-SHA512`**, **`Ed25519` (RFC 8032)**, **`AES-256-GCM`** con AAD e **`SHA3-512` / `HMAC-SHA3-512`**, mantenendo il self-test interattivo nella schermata `SEC950R` (`F10`).
+
+### Rimosso
+- Rimosse da `package.json` e `bun.lock` tutte le **12 dipendenze runtime/type non-toolchain**: `express`, `dotenv`, `nodemailer`, `@noble/post-quantum`, `jspdf`, `jspdf-autotable`, `@google/genai`, `dompurify`, `lucide-react`, `motion`, `@types/express`, `@types/nodemailer`.
+
+### Sicurezza
+- **Controllo percorsi pre-normalizzazione (`server.ts`)**: estrazione e decodifica del percorso grezzo prima di `new URL(...)`, bloccando con HTTP `403 CPF9109` anche le sequenze codificate `/%2e%2e/` e i file interni (`.env`, `server.ts`, `acg-erp.test.ts`, `package.json`, `fortran/`), e restituendo HTTP `400 CPF9110` per URL malformati (`/%zz`).
+- **Normalizzazione IPv6 nei filtri indirizzi remoti (`server.ts`)**: rimozione sistematica delle parentesi quadre `[...]` da `URL.hostname` prima della verifica IP su `assertSafeExternalRestUrl` e `ExternalApiService.upsertConnector`, prevenendo bypass su indirizzi IPv6 mappati come `[::ffff:7f00:1]`.
+- **Correzione dot-stuffing SMTP (`server.ts`)**: normalizzazione CRLF in singolo passaggio `.replace(/\r\n|\r|\n/g, '\r\n')` prima del prefisso `.` per evitare doppie interruzioni di riga.
+- **Codice stato HTTP GDPR (`CPF9504`)**: restituzione coerente di HTTP `400` sulle richieste di pseudonimizzazione/portabilità non valide.
+- **Verifiche end-to-end 3.1.0**: `21/21` test `acg-erp.test.ts` superati, `bun audit` pulito (`0` vulnerabilità su `141` pacchetti toolchain), build `vite` + `esbuild` verdi, `5/5` test C11 `acg-shim-test` superati, sonde HTTP live e verifica visiva headless Chromium su `ACG000M`, `SEC950R` (`X25519 + Ed25519`) e anteprima PDF `SDI500R` senza errori in console.
+
+---
+
 ## [3.0.0] - 2026-12-17
 
 ### Aggiunto

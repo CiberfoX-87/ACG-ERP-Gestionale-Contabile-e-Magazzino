@@ -7,16 +7,16 @@ import type {
   PaymentMethod,
   ReverseChargeNatura,
   VatRate,
-} from '../types/accounting';
-import { validateJournalEntryLines } from '../utils/accountingEngine';
-import { calculateVatBreakdown, formatEuro, formatItalianDate } from '../utils/italianCompliance';
+} from '../App';
+import { validateJournalEntryLines } from '../App';
+import { calculateVatBreakdown, formatEuro, formatItalianDate } from '../App';
 import {
   buildReverseChargeJournalLines,
   REVERSE_CHARGE_CATALOG,
-} from '../utils/sdiAndReverseCharge';
-import { generatePrimaNotaPdf } from '../utils/pdfEngine';
+} from '../App';
+import { generatePrimaNotaPdf } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
-import { REFERENCE_TODAY } from '../data/seedData';
+import { REFERENCE_TODAY } from '../App';
 
 interface JournalScreenProps {
   state: AccountingState;

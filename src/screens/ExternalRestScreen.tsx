@@ -4,9 +4,9 @@ import type {
   ExternalRestConnector,
   ExternalSyncResult,
   PriceSkuUpdatePayload,
-} from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useErpClient';
-import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from '../data/autoPartsScenario';
+} from '../App';
+import type { AdminStatusInfo } from '../App';
+import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from '../App';
 
 interface ExternalRestScreenProps {
   adminUnlocked: boolean;

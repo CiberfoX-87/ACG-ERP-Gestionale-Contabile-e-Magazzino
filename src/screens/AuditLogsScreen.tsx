@@ -4,8 +4,8 @@ import type {
   LogChainVerification,
   LogSeverity,
   LogStream,
-} from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useErpClient';
+} from '../App';
+import type { AdminStatusInfo } from '../App';
 
 interface AuditLogsScreenProps {
   adminUnlocked: boolean;

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import type { CsvMappingPreset } from '../types/accounting';
-import type { CsvUploadProgress } from '../hooks/useErpClient';
+import type { CsvMappingPreset } from '../App';
+import type { CsvUploadProgress } from '../App';
 import {
   CSV_MAX_FILE_BYTES,
   CSV_MAX_ROWS,
@@ -16,7 +16,7 @@ import {
   autoDetectColumnMapping,
   parseCsvText,
   validateCsvPreview,
-} from '../utils/csvEngine';
+} from '../App';
 
 interface ImportCsvScreenProps {
   initialTarget?: CsvImportTarget;

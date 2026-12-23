@@ -6,8 +6,8 @@ import type {
   GdprBreachRecord,
   Nis2AssessmentReport,
   PqcSelfTestResult,
-} from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useErpClient';
+} from '../App';
+import type { AdminStatusInfo } from '../App';
 
 interface Nis2GdprCryptoScreenProps {
   state: AccountingState;
@@ -137,7 +137,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
                 : 'border-[#166534] text-[#4ade80]'
             }`}
           >
-            3=Crittografia Quantum-Ready (ML-KEM-768)
+            3=Crittografia Nativa (X25519 + Ed25519)
           </button>
         </div>
       </div>
@@ -532,23 +532,23 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
                 }}
                 className="px-4 py-1.5 bg-[#14532d] border border-[#4ade80] text-[#f0fdf4] font-semibold hover:bg-[#166534]"
               >
-                Esegui Self-Test PQC Live (ML-KEM-768 + ML-DSA-65)
+                Esegui Self-Test Crittografico (X25519 + Ed25519)
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="border border-[#14532d] p-2.5 space-y-1">
-                <div className="text-[#fde047] font-semibold">Scambio Chiavi Ibrido Post-Quantistico</div>
+                <div className="text-[#fde047] font-semibold">Scambio Chiavi Nativo (RFC 7748)</div>
                 <div className="text-[#f0fdf4]">{crypto.kemAlgorithm}</div>
                 <div className="text-[11px] text-[#22c55e] font-mono">
-                  Fingerprint ML-KEM-768: {crypto.mlKemPublicFingerprint}
+                  Fingerprint X25519: {crypto.mlKemPublicFingerprint}
                 </div>
               </div>
               <div className="border border-[#14532d] p-2.5 space-y-1">
-                <div className="text-[#fde047] font-semibold">Firma Digitale Post-Quantistica</div>
+                <div className="text-[#fde047] font-semibold">Firma Digitale Nativa (RFC 8032)</div>
                 <div className="text-[#f0fdf4]">{crypto.signatureAlgorithm}</div>
                 <div className="text-[11px] text-[#22c55e] font-mono">
-                  Fingerprint ML-DSA-65: {crypto.mlDsaPublicFingerprint}
+                  Fingerprint Ed25519: {crypto.mlDsaPublicFingerprint}
                 </div>
               </div>
               <div className="border border-[#14532d] p-2.5 space-y-1">
@@ -557,7 +557,7 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
                 <div className="text-[#bbf7d0]">{crypto.hashAlgorithm}</div>
               </div>
               <div className="border border-[#14532d] p-2.5 space-y-1">
-                <div className="text-[#fde047] font-semibold">KDF Password & Backend Rust/MariaDB</div>
+                <div className="text-[#fde047] font-semibold">KDF Password & Monolito Fortran 2018</div>
                 <div className="text-[#f0fdf4]">{crypto.passwordKdf}</div>
                 <div className="text-[#bbf7d0]">{crypto.rustServerBlindIndex}</div>
                 <div className="text-[11px] text-[#22d3ee]">
@@ -578,9 +578,9 @@ export const Nis2GdprCryptoScreen: React.FC<Nis2GdprCryptoScreenProps> = ({
                   ESITO SELF-TEST PQC: {pqcTest.ok ? 'SUPERATO CON SUCCESSO' : 'FALLITO'} ({pqcTest.durationMs} ms)
                 </div>
                 <div className="mt-1 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                  <span>KEM Ciphertext: {pqcTest.kemCiphertextBytes} B</span>
-                  <span>Chiave Ibrida: {pqcTest.sharedSecretBits} bit</span>
-                  <span>Firma ML-DSA-65: {pqcTest.signatureBytes} B</span>
+                  <span>Chiave Effimera: {pqcTest.kemCiphertextBytes} B</span>
+                  <span>Chiave Derivata: {pqcTest.sharedSecretBits} bit</span>
+                  <span>Firma Ed25519: {pqcTest.signatureBytes} B</span>
                   <span>Vault AES-256-GCM: {pqcTest.vaultSealVerified ? 'OK' : 'KO'}</span>
                 </div>
               </div>

@@ -3,8 +3,8 @@ import type {
   MailAuthMode,
   MailConfigPublic,
   MailDispatchRecord,
-} from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useErpClient';
+} from '../App';
+import type { AdminStatusInfo } from '../App';
 
 interface MailScreenProps {
   companyName: string;

@@ -9,11 +9,11 @@ import type {
   TerminalDensity,
   TerminalTheme,
   VatRate,
-} from '../types/accounting';
-import type { AdminStatusInfo } from '../hooks/useErpClient';
-import { INITIAL_ACCOUNTING_STATE } from '../data/seedData';
-import { generateCourtesyInvoicePdf } from '../utils/pdfEngine';
-import { validatePartitaIva, validateCodiceFiscale } from '../utils/italianCompliance';
+} from '../App';
+import type { AdminStatusInfo } from '../App';
+import { INITIAL_ACCOUNTING_STATE } from '../App';
+import { generateCourtesyInvoicePdf } from '../App';
+import { validatePartitaIva, validateCodiceFiscale } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
 
 interface CustomizationScreenProps {

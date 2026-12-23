@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { AccountingState } from '../types/accounting';
-import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from '../data/autoPartsScenario';
-import { formatEuro } from '../utils/italianCompliance';
+import type { AccountingState } from '../App';
+import { AUTO_PARTS_EXTERNAL_PRICE_FEED_SAMPLE } from '../App';
+import { formatEuro } from '../App';
 import type { ErpRoute } from './MenuScreen';
 
 interface AutoPartsSimScreenProps {

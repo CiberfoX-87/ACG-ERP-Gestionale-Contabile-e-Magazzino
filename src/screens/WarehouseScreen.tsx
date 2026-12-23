@@ -4,20 +4,20 @@ import type {
   MovementType,
   VatRate,
   WarehouseItem,
-} from '../types/accounting';
+} from '../App';
 import {
   applyStockMovementCMP,
   computeWarehouseValuation,
-} from '../utils/accountingEngine';
-import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
-import { generateWarehousePdf } from '../utils/pdfEngine';
+} from '../App';
+import { formatEuro, formatItalianDate } from '../App';
+import { generateWarehousePdf } from '../App';
 import {
   findWarehouseItemByScan,
   generateEan13FromSku,
   playScannerBeep,
-} from '../utils/barcodeSupport';
+} from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
-import { REFERENCE_TODAY } from '../data/seedData';
+import { REFERENCE_TODAY } from '../App';
 
 export type WarehouseSubMode = 'GIACENZE' | 'MOVIMENTI' | 'NUOVO_ARTICOLO' | 'REGISTRA_MOVIMENTO';
 

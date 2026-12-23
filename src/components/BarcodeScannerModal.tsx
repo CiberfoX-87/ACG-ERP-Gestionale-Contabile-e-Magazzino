@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { AccountingState, MovementType, WarehouseItem } from '../types/accounting';
-import { findWarehouseItemByScan, playScannerBeep } from '../utils/barcodeSupport';
-import { formatEuro } from '../utils/italianCompliance';
-import { REFERENCE_TODAY } from '../data/seedData';
+import type { AccountingState, MovementType, WarehouseItem } from '../App';
+import { findWarehouseItemByScan, playScannerBeep } from '../App';
+import { formatEuro } from '../App';
+import { REFERENCE_TODAY } from '../App';
 
 interface BarcodeScannerModalProps {
   open: boolean;

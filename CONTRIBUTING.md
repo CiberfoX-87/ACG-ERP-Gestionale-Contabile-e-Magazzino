@@ -1,17 +1,24 @@
 # Guida ai Contributi — ACG ERP
 
-Grazie per contribuire a **ACG ERP**. Il progetto è realizzato in **Fortran 2018** (`gfortran` + shim C11 portabile) come soluzione monolitica Client/Server su **Socket IPC nativo** (`unix://` o `tcp://`), senza webserver HTTP né dipendenza obbligatoria da Docker.
+Grazie per contribuire a **ACG ERP** (`v3.1.0`). Il progetto offre sia il monolite **Fortran 2018** (`gfortran` + shim C11 portabile) su **Socket IPC nativo** (`unix://` o `tcp://`), sia il runtime Web/Node auto-contenuto a **zero librerie runtime esterne** (`server.ts`, `src/App.tsx`, `acg-erp.test.ts`), senza dipendenza obbligatoria da Docker.
 
 ---
 
 ## 1. Compilazione e Test Locali
 
-Requisiti: `gfortran`, `gcc` e `make` (Linux `apt install gfortran gcc make`, Windows MSYS2 `mingw-w64-x86_64-gcc-fortran`, macOS `brew install gcc`).
+Requisiti Fortran: `gfortran`, `gcc` e `make` (Linux `apt install gfortran gcc make`, Windows MSYS2 `mingw-w64-x86_64-gcc-fortran`, macOS `brew install gcc`).
+Requisiti Web/Node: Node.js `>= 22` o Bun.
 
 ```sh
+# Monolite Fortran 2018
 ./configure --prefix=/usr/local --release
 make build-local
 make test
+
+# Runtime Web/Node zero-dipendenze
+bun install --frozen-lockfile
+npm test
+npm run build:all
 ```
 
 Script di build dedicati per il client PDL Fortran:
@@ -30,5 +37,6 @@ Formati consigliati: `feat(fortran): ...`, `fix(socket): ...`, `sicurezza(audit)
 ---
 
 ## 3. Verifiche Prima della Pull Request
-1. `make -C fortran server client test`
-2. `bun install --frozen-lockfile && bun audit && npm run lint && npm test && npm run build && npm run build:server`
+1. `make -C fortran test-shim` (e `make -C fortran server client test` dove `gfortran` è disponibile)
+2. `bun install --frozen-lockfile && bun audit && npm run lint && npm test && npm run build:all`
+3. Non introdurre file TypeScript sparsi o nuove librerie runtime esterne senza motivazione approvata: logica backend in `/server.ts`, logica frontend condivisa in `/src/App.tsx` e test in `/acg-erp.test.ts`.

@@ -4,10 +4,10 @@ import type {
   BusinessPartner,
   PartnerType,
   PaymentTerms,
-} from '../types/accounting';
-import { formatEuro } from '../utils/italianCompliance';
-import { getScheduleStatus } from '../utils/accountingEngine';
-import { REFERENCE_TODAY } from '../data/seedData';
+} from '../App';
+import { formatEuro } from '../App';
+import { getScheduleStatus } from '../App';
+import { REFERENCE_TODAY } from '../App';
 
 interface PartnersScreenProps {
   state: AccountingState;

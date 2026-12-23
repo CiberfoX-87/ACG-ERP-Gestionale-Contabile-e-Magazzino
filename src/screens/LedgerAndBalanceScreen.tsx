@@ -1,13 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import type { AccountingState } from '../types/accounting';
+import type { AccountingState } from '../App';
 import {
   computeAccountBalances,
   computeBilancioCEE,
   computeLiquidazioneIva,
-} from '../utils/accountingEngine';
-import { formatEuro } from '../utils/italianCompliance';
-import { generateBilancioIvaPdf, generatePianoContiPdf } from '../utils/pdfEngine';
-import { calculateInvoiceTotals } from '../utils/sdiAndReverseCharge';
+} from '../App';
+import { formatEuro } from '../App';
+import { generateBilancioIvaPdf, generatePianoContiPdf } from '../App';
+import { calculateInvoiceTotals } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
 
 interface LedgerAndBalanceScreenProps {

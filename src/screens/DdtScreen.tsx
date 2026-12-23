@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import type { AccountingState, DdtLine, TransportDocument } from '../types/accounting';
-import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
-import { generateDdtPdf } from '../utils/pdfEngine';
-import { findWarehouseItemByScan, playScannerBeep } from '../utils/barcodeSupport';
+import type { AccountingState, DdtLine, TransportDocument } from '../App';
+import { formatEuro, formatItalianDate } from '../App';
+import { generateDdtPdf } from '../App';
+import { findWarehouseItemByScan, playScannerBeep } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
-import { REFERENCE_TODAY } from '../data/seedData';
+import { REFERENCE_TODAY } from '../App';
 
 interface DdtScreenProps {
   state: AccountingState;

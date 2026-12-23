@@ -4,12 +4,12 @@ import type {
   PaymentMethod,
   ScheduleDirection,
   ScheduleItem,
-} from '../types/accounting';
-import { computeScheduleSummary, getScheduleStatus } from '../utils/accountingEngine';
-import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
-import { generateSchedulePdf } from '../utils/pdfEngine';
+} from '../App';
+import { computeScheduleSummary, getScheduleStatus } from '../App';
+import { formatEuro, formatItalianDate } from '../App';
+import { generateSchedulePdf } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
-import { REFERENCE_TODAY } from '../data/seedData';
+import { REFERENCE_TODAY } from '../App';
 
 interface ScheduleScreenProps {
   state: AccountingState;

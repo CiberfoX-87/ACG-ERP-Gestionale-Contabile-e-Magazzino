@@ -8,17 +8,17 @@ import type {
   ReverseChargeNatura,
   SdiStatus,
   VatRate,
-} from '../types/accounting';
-import { formatEuro, formatItalianDate } from '../utils/italianCompliance';
+} from '../App';
+import { formatEuro, formatItalianDate } from '../App';
 import {
   calculateInvoiceTotals,
   generateFatturaPaXml,
   REVERSE_CHARGE_CATALOG,
-} from '../utils/sdiAndReverseCharge';
-import { generateCourtesyInvoicePdf } from '../utils/pdfEngine';
-import { findWarehouseItemByScan, playScannerBeep } from '../utils/barcodeSupport';
+} from '../App';
+import { generateCourtesyInvoicePdf } from '../App';
+import { findWarehouseItemByScan, playScannerBeep } from '../App';
 import type { DocumentPreviewPayload } from '../components/PdfPreviewModal';
-import { REFERENCE_TODAY } from '../data/seedData';
+import { REFERENCE_TODAY } from '../App';
 
 interface InvoicesSdiScreenProps {
   state: AccountingState;
