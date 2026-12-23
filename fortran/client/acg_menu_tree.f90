@@ -38,9 +38,15 @@ contains
   function get_menu_node(menu_id) result(node)
     integer(i32), intent(in) :: menu_id
     type(menu_node_t) :: node
+    integer(i32) :: target_id
 
-    node%id = menu_id
-    select case (menu_id)
+    target_id = menu_id
+    if (target_id < MENU_MAIN .or. target_id > NUM_MENUS) then
+      target_id = MENU_MAIN
+    end if
+
+    node%id = target_id
+    select case (target_id)
     case (MENU_MAIN)
       node%pgm_id       = 'ACG000M'
       node%title        = 'MENU PRINCIPALE CONTABILITA E MAGAZZINO'
@@ -117,7 +123,15 @@ contains
       node%options(3) = menu_option_t(3_i32, 'Disconnetti / Torna al Sign-On PDL', '[SIGNON]', 0_i32, 'SIGNON')
 
     case default
-      node = get_menu_node(MENU_MAIN)
+      node%id           = MENU_MAIN
+      node%pgm_id       = 'ACG000M'
+      node%title        = 'MENU PRINCIPALE CONTABILITA E MAGAZZINO'
+      node%parent_id    = 0_i32
+      node%option_count = 4_i32
+      node%options(1) = menu_option_t(1_i32, 'Contabilita, Bilancio e Scadenze...', '[GO CONTAB]', MENU_CONTAB, '')
+      node%options(2) = menu_option_t(2_i32, 'Magazzino, Partner e Fatture SDI...', '[GO MAGAZ]', MENU_MAGAZ, '')
+      node%options(3) = menu_option_t(3_i32, 'Integrazioni, Email e Import CSV...', '[GO INTEG]', MENU_INTEG, '')
+      node%options(4) = menu_option_t(4_i32, 'Sistema, Sicurezza NIS2/GDPR e Archivi...', '[GO SISTEM]', MENU_SISTEM, '')
     end select
   end function get_menu_node
 
