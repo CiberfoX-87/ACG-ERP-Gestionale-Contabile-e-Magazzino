@@ -95,22 +95,22 @@ contains
     st%num_items = 6_i32
     st%items(1) = warehouse_item_t('wh-1', 'ACC-C45-40', 'Barra Tonda Acciaio C45 D40mm', &
       'Materie Prime', 'PZ', 140.0_wp, 40.0_wp, 34.50_wp, 22_i32, 'Corsia A - Scaffale 02', &
-      '8012345000018', 'OEM-C45-40')
+      '8012345000012', 'OEM-C45-40')
     st%items(2) = warehouse_item_t('wh-2', 'LAM-INOX-304', 'Lamiera Inox AISI 304 Sp. 3mm', &
       'Materie Prime', 'PZ', 18.0_wp, 25.0_wp, 112.00_wp, 22_i32, 'Corsia A - Rastrelliera 01', &
-      '8012345000025', 'OEM-304-03')
+      '8012345000029', 'OEM-304-03')
     st%items(3) = warehouse_item_t('wh-3', 'UT-FRESA-12', 'Fresa Integrale Metallo Duro D12', &
       'Utensileria CNC', 'PZ', 32.0_wp, 15.0_wp, 48.00_wp, 22_i32, 'Armadio Utensili B2', &
-      '8012345000032', 'OEM-FR12')
+      '8012345000036', 'OEM-FR12')
     st%items(4) = warehouse_item_t('wh-4', 'LUB-EMUL-20', 'Olio Lubrorefrigerante Sintetico 20L', &
       'Consumabili', 'CF', 4.0_wp, 6.0_wp, 94.00_wp, 22_i32, 'Deposito Chimici C1', &
-      '8012345000049', 'OEM-LUB20')
+      '8012345000043', 'OEM-LUB20')
     st%items(5) = warehouse_item_t('wh-5', 'FLG-DN80-B', 'Flangia Tornita DN80 Serie B', &
       'Semilavorati e Finiti', 'PZ', 65.0_wp, 20.0_wp, 41.20_wp, 22_i32, 'Corsia D - Pallet 04', &
-      '8012345000056', 'OEM-DN80B')
+      '8012345000050', 'OEM-DN80B')
     st%items(6) = warehouse_item_t('wh-6', 'RIC-IMP-10', 'Kit Guarnizioni Tenuta Alta Pressione', &
       'Ricambi', 'CF', 0.0_wp, 8.0_wp, 26.50_wp, 10_i32, 'Corsia B - Cassetto 14', &
-      '8012345000063', 'OEM-GUARN10')
+      '8012345000067', 'OEM-GUARN10')
 
     ! Movimenti Magazzino (4 movimenti iniziali)
     st%num_movements = 4_i32

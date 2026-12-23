@@ -62,13 +62,14 @@ contains
   logical function save_pdl_config(cfg)
     type(pdl_config_t), intent(in) :: cfg
     character(len=1024) :: body
-    write(body, '(A,/,A,/,A,/,A,/,A)') &
-      '# Profilo Client Terminale Monolitico PDL Fortran (permessi 0600)', &
-      'SOCKET_ADDR=' // trim(cfg%socket_addr), &
-      'WORKSTATION_ID=' // trim(sanitize_pdl_id(cfg%workstation_id, 'PDL-FORT01')), &
-      'USER_ID=' // trim(sanitize_pdl_id(cfg%user_id, 'CONTAB01')), &
-      'AUTH_TOKEN=' // trim(strip_control_chars(cfg%auth_token))
-    save_pdl_config = write_file_secure(trim(cfg%config_path), trim(body) // new_line('a'))
+    character(len=1)    :: lf
+    lf = new_line('a')
+    body = '# Profilo Client Terminale Monolitico PDL Fortran (permessi 0600)' // lf // &
+           'SOCKET_ADDR=' // trim(cfg%socket_addr) // lf // &
+           'WORKSTATION_ID=' // trim(sanitize_pdl_id(cfg%workstation_id, 'PDL-FORT01')) // lf // &
+           'USER_ID=' // trim(sanitize_pdl_id(cfg%user_id, 'CONTAB01')) // lf // &
+           'AUTH_TOKEN=' // trim(strip_control_chars(cfg%auth_token)) // lf
+    save_pdl_config = write_file_secure(trim(cfg%config_path), trim(body))
   end function save_pdl_config
 
 end module acg_pdl_config

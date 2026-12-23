@@ -27,22 +27,33 @@ contains
     type(bilancio_cee_t) :: bil
     type(liquidazione_iva_t) :: iva
     character(len=4096) :: body, full_doc
+    character(len=32)   :: s_ent, s_par, s_itm, s_sch, s_att, s_pas, s_ris, s_iva
     character(len=STR_HASH) :: seal
+    character(len=1)    :: lf
 
     ok = .false.
     err_msg = ''
     bil = compute_bilancio_cee(st)
     iva = compute_liquidazione_iva(st)
+    lf = achar(10)
 
-    write(body, '(A,/,A,/,A,/,I0,/,I0,/,I0,/,I0,/,F16.2,/,F16.2,/,F16.2,/,F16.2)') &
-      '# ACG-FORTRAN-VAULT-V3', &
-      'SYSTEM=' // trim(st%system_name), &
-      'COMPANY=' // trim(st%company%ragione_sociale) // '|' // trim(st%company%partita_iva), &
-      st%num_entries, st%num_partners, st%num_items, st%num_schedules, &
-      bil%totale_attivo, bil%totale_passivo_e_netto, bil%risultato_esercizio, iva%saldo_iva
+    write(s_ent, '(I0)') st%num_entries
+    write(s_par, '(I0)') st%num_partners
+    write(s_itm, '(I0)') st%num_items
+    write(s_sch, '(I0)') st%num_schedules
+    write(s_att, '(F16.2)') bil%totale_attivo
+    write(s_pas, '(F16.2)') bil%totale_passivo_e_netto
+    write(s_ris, '(F16.2)') bil%risultato_esercizio
+    write(s_iva, '(F16.2)') iva%saldo_iva
+
+    body = '# ACG-FORTRAN-VAULT-V3' // lf // &
+           'SYSTEM=' // trim(st%system_name) // lf // &
+           'COMPANY=' // trim(st%company%ragione_sociale) // '|' // trim(st%company%partita_iva) // lf // &
+           trim(s_ent) // lf // trim(s_par) // lf // trim(s_itm) // lf // trim(s_sch) // lf // &
+           s_att // lf // s_pas // lf // s_ris // lf // s_iva
 
     seal = hmac_sha512_hex(hmac_key, trim(body))
-    full_doc = trim(body) // new_line('a') // 'HMAC_SHA512=' // seal // new_line('a')
+    full_doc = trim(body) // lf // 'HMAC_SHA512=' // seal // lf
 
     if (.not. write_file_secure(trim(vault_path), trim(full_doc))) then
       err_msg = 'CPF8901: Impossibile salvare il vault locale con permessi 0600.'

@@ -62,7 +62,7 @@ contains
     call validate_codice_sdi('M5UXCR1', ok, msg)
     call assert_true(ok, 'Validazione Codice Destinatario SDI 7 caratteri')
 
-    call assert_true(validate_ean13('8012345000018'), 'Validazione barcode GS1 EAN-13')
+    call assert_true(validate_ean13('8012345000012'), 'Validazione barcode GS1 EAN-13')
     call assert_true(.not. validate_ean13('8012345000019'), 'Rifiuto barcode EAN-13 errato')
     call assert_true(index(trim(format_euro_it(5490.0_wp)), '5.490,00') > 0, 'Formattazione valuta italiana')
   end subroutine test_fiscal_validators
