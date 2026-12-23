@@ -1,8 +1,20 @@
 # Makefile per la suite monolitica ACG ERP Fortran 2018 (Server + Client PDL + Test)
 SHELL := /bin/sh
 
-FC ?= gfortran
-CC ?= gcc
+-include ../config.mk
+
+ifeq ($(origin FC), default)
+  FC := gfortran
+endif
+ifeq ($(strip $(FC)),)
+  FC := gfortran
+endif
+ifeq ($(origin CC), default)
+  CC := gcc
+endif
+ifeq ($(strip $(CC)),)
+  CC := gcc
+endif
 
 FFLAGS  ?= -O2 -std=f2018 -Wall -Wextra -Werror -cpp -Jbuild/mod -Ibuild/mod
 CFLAGS  ?= -O2 -std=c11 -Wall -Wextra -Werror

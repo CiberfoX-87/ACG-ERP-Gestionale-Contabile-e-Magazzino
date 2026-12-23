@@ -14,6 +14,7 @@
 #endif
 
 #include <errno.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +24,9 @@
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
 #    define WIN32_LEAN_AND_MEAN
+#  endif
+#  ifndef _WIN32_WINNT
+#    define _WIN32_WINNT 0x0601
 #  endif
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
@@ -38,7 +42,6 @@ typedef SOCKET acg_sock_t;
 #  include <fcntl.h>
 #  include <netdb.h>
 #  include <netinet/in.h>
-#  include <signal.h>
 #  include <sys/socket.h>
 #  include <sys/stat.h>
 #  include <sys/time.h>

@@ -234,7 +234,7 @@ contains
       st%schedules(st%num_schedules)%payment_method   = 'BONIFICO_SEPA'
       st%schedules(st%num_schedules)%paid_date        = ''
       st%schedules(st%num_schedules)%journal_entry_id = st%entries(1)%id
-      st%schedules(st%num_schedules)%note             = descr
+      st%schedules(st%num_schedules)%note             = descr(1:STR_MD)
     end if
     ok = .true.
   end subroutine create_invoice_with_sdi
